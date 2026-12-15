@@ -31,6 +31,12 @@ dist/
 dist
 
 # Environment files (comprehensive coverage)
+# Platform-managed .env files are kept by the Emergent scaffold; templates are always tracked.
+!.env.example
+!**/.env.example
+*.local.env
+.env.local
+.env.*.local
 
 *token.json*
 *credentials.json*

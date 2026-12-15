@@ -62,6 +62,22 @@ class StatusCheckCreate(BaseModel):
 async def root():
     return {"message": "Hello World"}
 
+@api_router.get("/health")
+async def health():
+    try:
+        await db.command("ping")
+        db_status = "OK"
+    except Exception as exc:
+        logging.getLogger(__name__).error("health db ping failed: %s", exc)
+        db_status = "UNREACHABLE"
+    return {
+        "status": "OK" if db_status == "OK" else "DEGRADED",
+        "service": "saarthi-backend",
+        "database": db_status,
+        "demo_mode": True,
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+    }
+
 @api_router.post("/status", response_model=StatusCheck)
 async def create_status_check(input: StatusCheckCreate):
     status_dict = input.model_dump()
