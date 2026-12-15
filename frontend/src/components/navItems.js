@@ -9,3 +9,8 @@ export const NAV_ITEMS = [
   { to: "/outcomes", label: "Outcomes", short: "Outcomes", icon: ClipboardCheck, id: "outcomes" },
   { to: "/design", label: "Design system", short: "Design", icon: Palette, id: "design", devOnly: true },
 ];
+
+export const isNavActive = (item, pathname) => {
+  const base = item.match || item.to;
+  return pathname === base || pathname.startsWith(`${base}/`);
+};

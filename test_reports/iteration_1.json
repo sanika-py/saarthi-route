@@ -1,0 +1,26 @@
+{
+  "summary": "Step 02 (design system + app shell) frontend test via Playwright on the public preview URL. All 8 requested feature areas PASS: demo banner exact text, non-dismissible (0 interactive children) on all 9 routes incl. /login and unknown path; / -> /console; /design shows 7 evidence badges with exact labels in precedence order, each with svg glyph, fill, border (UNKNOWN dashed, CACHED dotted, CONFLICTING 2px), 12px radius, no mint; greyscale toggle applies/removes filter grayscale(1); 10 swatches, typography, buttons (48px, 999px radius, loading=disabled+aria-busy, disabled), 3 metric cards, 3 state views. Desktop 1920 and 1024: rail visible, bottom nav hidden; 1023/768/375/320: rail hidden, bottom nav visible with 6 items, scrollWidth == viewport width (no horizontal scroll), no overflowing elements at 320 on /design. aria-current=page on exactly one link after each click; all rail and bottom links route correctly and show title + 'Not built yet' empty state. Keyboard: Tab 1 = skip-link (becomes visible), then rail-link-console, hospital, ambulance; all show 2px solid rgb(8,8,8) outline; Enter on skip link focuses #main-content. Body and h1 computed font = Lexend; document.fonts has Lexend 400/500/600/700 loaded. Screen titles 26px desktop (22px on login card). Zero console errors / page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Phone/tablet shell (<1024px)", "issues": ["No SAARTHI wordmark/header on phone layout; brand only appears in desktop side rail (optional polish)", "Demo banner wraps to 3 lines (~70px) at 375/320; acceptable but consumes vertical space"]},
+      {"screen": "Desktop skip link", "issues": ["When focused, skip link overlays the demo banner and SAARTHI wordmark (temporary on focus only; acceptable)"]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Nav active detection uses pathname.startsWith(item.match || item.to); fine now, but a future route like /consoles or /hospital-admin would falsely mark parents active—consider matching on segment boundary.",
+    "@fontsource/lexend/300.css is imported but weight 300 never loaded/used; can drop to save bytes.",
+    "/design (devOnly) is not reachable from bottom nav on phones (by design); ensure /design is gated/removed before production."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not in scope)", "frontend": "100%"},
+  "seed_data_creation": "none",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Step 02 shell verified. Routes are placeholders (ScreenPending). Breakpoint lg=1024 switches rail/bottom nav. data-testids listed in review request all exist and work. No auth/backend yet (Step 04 is auth).",
+  "test_credentials": "none required in this step"
+}

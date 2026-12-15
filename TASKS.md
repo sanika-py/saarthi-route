@@ -5,8 +5,8 @@ Steps may not be reordered. If a step is BLOCKED, work stops and is reported; it
 
 | Step | Task | Depends on | Status | Evidence | Blockers |
 |---|---|---|---|---|---|
-| 01 | Project setup, documentation, architecture | none | IN PROGRESS | /api/health 200 OK (local + preview); `/` screenshot shows response; all docs created; .env.example names only (TEST_REPORT.md) ; DESIGN.md Part 1 byte-identical to uploaded design.md (SHA-256 match) | Awaiting user approval. Auth method to confirm (brain.md D-06) |
-| 02 | Design system and application shell | 01 | NOT STARTED | | |
+| 01 | Project setup, documentation, architecture | none | VERIFIED | /api/health 200 OK (local + preview); `/` screenshot shows response; all docs created; .env.example names only (TEST_REPORT.md) ; DESIGN.md Part 1 byte-identical to uploaded design.md (SHA-256 match) | Approved by user. Auth method (D-06) carried to Step 04 |
+| 02 | Design system and application shell | 01 | IN PROGRESS | Jest 25/25; testing agent iteration_1 frontend 100%; screenshots of /design at 1920 and 375 (+greyscale); contrast ratios in TEST_REPORT.md | Awaiting user approval |
 | 03 | Database, schemas, synthetic datasets | 01 | NOT STARTED | | |
 | 04 | Backend foundation and API contracts | 03 | NOT STARTED | | Needs auth decision D-06 |
 | 05 | Dispatcher console and incident management | 02, 04 | NOT STARTED | | |

@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { NAV_ITEMS } from "./navItems";
+import { NAV_ITEMS, isNavActive } from "./navItems";
 
 const MOBILE_ITEMS = NAV_ITEMS.filter((item) => !item.devOnly);
 
@@ -13,7 +13,7 @@ export const BottomNav = () => {
     >
       <ul className="grid grid-cols-6">
         {MOBILE_ITEMS.map((item) => {
-          const active = pathname.startsWith(item.match || item.to);
+          const active = isNavActive(item, pathname);
           const Icon = item.icon;
           return (
             <li key={item.id}>

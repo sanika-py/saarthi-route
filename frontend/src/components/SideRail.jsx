@@ -1,7 +1,5 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { NAV_ITEMS } from "./navItems";
-
-const isActive = (item, pathname) => pathname.startsWith(item.match || item.to);
+import { NAV_ITEMS, isNavActive } from "./navItems";
 
 export const SideRail = () => {
   const { pathname } = useLocation();
@@ -17,7 +15,7 @@ export const SideRail = () => {
       <nav aria-label="Primary" className="flex-1 px-3">
         <ul className="flex flex-col gap-1">
           {NAV_ITEMS.map((item) => {
-            const active = isActive(item, pathname);
+            const active = isNavActive(item, pathname);
             const Icon = item.icon;
             return (
               <li key={item.id}>

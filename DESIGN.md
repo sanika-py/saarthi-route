@@ -412,3 +412,11 @@ Reuse: Metric card (icon container, label, value+unit, optional sparkline), Feat
 
 ### 10.5 Demo banner
 Full-width ink bar at the top of every screen: "DEMONSTRATION MODE — synthetic data. Not clinically validated. Not for operational emergency use." It cannot be dismissed.
+
+---
+
+## Part 3 — Implementation record (Step 02)
+Not part of either source document; records what was built and measured.
+- All hex values in `frontend/src/styles/tokens.css` match Part 1 §3 and Part 2 §10.1 exactly.
+- Contrast results (full table in TEST_REPORT.md): every text/fill pair in use passes 4.5:1. `--color-muted` #777777 on white measures 4.48:1, so it fails for normal text; it is used only at 18px and larger, and small secondary text uses `--color-muted-strong` #5F5F5F (6.39:1). No pastel was darkened.
+- Greyscale note for review: EXPIRED (peach) and REPORTED (sky) look like similar light-grey fills without borders in greyscale. They stay distinguishable by label text and glyph, as 10.3 requires, but not by fill alone.
