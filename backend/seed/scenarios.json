@@ -1,0 +1,88 @@
+[
+  {
+    "incident_id": "INC-0001", "patient_ref": "SYN-PT-0001", "ambulance_id": "AMB-01",
+    "scenario": "Unknown condition: caller reports a person collapsed; nothing else known",
+    "priority": "UNKNOWN",
+    "observations": {},
+    "capability_requirements": [],
+    "location": {"lat": 19.1648688, "lng": 72.8495492, "locality": "Goregaon", "data_source": "PUBLIC", "location_reference": "OpenStreetMap Nominatim place point: Goregaon, Mumbai (node 3347034961)"}
+  },
+  {
+    "incident_id": "INC-0002", "patient_ref": "SYN-PT-0002", "ambulance_id": "AMB-02",
+    "scenario": "Suspected cardiac: chest pain reported by caller",
+    "priority": "P1",
+    "observations": {
+      "age_band": {"value": "50-64", "status": "SUSPECTED", "source": "CALLER"},
+      "chest_pain": {"value": "present", "status": "SUSPECTED", "source": "CALLER"},
+      "consciousness": {"value": "alert", "status": "ASSESSED", "source": "CREW"}
+    },
+    "capability_requirements": ["CATH_LAB"],
+    "location": {"lat": 19.0652797, "lng": 72.8793805, "locality": "Kurla", "data_source": "PUBLIC", "location_reference": "OpenStreetMap Nominatim place point: Kurla, Mumbai (node 2663447640)"}
+  },
+  {
+    "incident_id": "INC-0003", "patient_ref": "SYN-PT-0003", "ambulance_id": "AMB-03",
+    "scenario": "Trauma: road traffic collision",
+    "priority": "P1",
+    "observations": {
+      "mechanism": {"value": "road traffic collision", "status": "ASSESSED", "source": "CREW"},
+      "major_bleeding": {"value": "possible", "status": "SUSPECTED", "source": "CALLER"},
+      "breathing": {"value": "normal effort", "status": "ASSESSED", "source": "CREW"}
+    },
+    "capability_requirements": ["TRAUMA_CENTRE"],
+    "location": {"lat": 19.0117388, "lng": 72.8178706, "locality": "Worli", "data_source": "PUBLIC", "location_reference": "OpenStreetMap Nominatim locality: Worli, Mumbai (node 674855624)"}
+  },
+  {
+    "incident_id": "INC-0004", "patient_ref": "SYN-PT-0004", "ambulance_id": "AMB-04",
+    "scenario": "No participating hospital: burns; the only hospital declaring a burns unit does not use the portal",
+    "priority": "P1",
+    "observations": {
+      "mechanism": {"value": "thermal burn", "status": "ASSESSED", "source": "CREW"},
+      "consciousness": {"value": "alert", "status": "ASSESSED", "source": "CREW"}
+    },
+    "capability_requirements": ["BURNS_UNIT"],
+    "location": {"lat": 19.0600, "lng": 72.9010, "locality": "near Chembur", "data_source": "SYNTHETIC", "location_reference": "Synthetic coordinate"}
+  },
+  {
+    "incident_id": "INC-0005", "patient_ref": "SYN-PT-0005", "ambulance_id": "AMB-05",
+    "scenario": "No suitable destination: required capability is not declared by any hospital in the registry",
+    "priority": "P1",
+    "observations": {
+      "mechanism": {"value": "industrial machinery injury", "status": "SUSPECTED", "source": "CALLER"},
+      "major_bleeding": {"value": "present", "status": "ASSESSED", "source": "CREW"}
+    },
+    "capability_requirements": ["REPLANTATION_SURGERY"],
+    "location": {"lat": 19.1300, "lng": 72.8700, "locality": "near Jogeshwari East", "data_source": "SYNTHETIC", "location_reference": "Synthetic coordinate"}
+  },
+  {
+    "incident_id": "INC-0006", "patient_ref": "SYN-PT-0006", "ambulance_id": "AMB-06",
+    "scenario": "Suspected stroke: sudden one-sided weakness reported by caller",
+    "priority": "P1",
+    "observations": {
+      "consciousness": {"value": "confused", "status": "SUSPECTED", "source": "CALLER"},
+      "age_band": {"value": "65+", "status": "SUSPECTED", "source": "CALLER"}
+    },
+    "capability_requirements": ["STROKE_UNIT", "CT_SCAN"],
+    "location": {"lat": 19.1450, "lng": 72.9350, "locality": "near Bhandup", "data_source": "SYNTHETIC", "location_reference": "Synthetic coordinate"}
+  },
+  {
+    "incident_id": "INC-0007", "patient_ref": "SYN-PT-0007", "ambulance_id": "AMB-07",
+    "scenario": "Obstetric emergency: labour with heavy bleeding reported",
+    "priority": "P2",
+    "observations": {
+      "major_bleeding": {"value": "reported", "status": "SUSPECTED", "source": "CALLER"}
+    },
+    "capability_requirements": ["OBSTETRIC_EMERGENCY"],
+    "location": {"lat": 19.0300, "lng": 72.8550, "locality": "near Matunga", "data_source": "SYNTHETIC", "location_reference": "Synthetic coordinate"}
+  },
+  {
+    "incident_id": "INC-0008", "patient_ref": "SYN-PT-0008", "ambulance_id": "AMB-08",
+    "scenario": "Paediatric breathing difficulty",
+    "priority": "P2",
+    "observations": {
+      "age_band": {"value": "0-12", "status": "ASSESSED", "source": "CREW"},
+      "breathing": {"value": "laboured", "status": "ASSESSED", "source": "CREW"}
+    },
+    "capability_requirements": ["PAEDIATRIC_EMERGENCY"],
+    "location": {"lat": 19.0950, "lng": 72.9150, "locality": "near Vikhroli", "data_source": "SYNTHETIC", "location_reference": "Synthetic coordinate"}
+  }
+]

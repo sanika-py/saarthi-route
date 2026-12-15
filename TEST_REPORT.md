@@ -53,7 +53,28 @@ Browser checks (Playwright on preview URL):
 Testing agent: `/app/test_reports/iteration_1.json` — frontend 100%, no bugs; code-review notes applied (segment-boundary nav matching; unused Lexend 300 removed). Jest re-run after fixes: 25/25 PASS.
 
 ## Simulated functionality
-No simulated components exist yet (synthetic data arrives in Step 03, simulator in Step 10).
+
+### Step 03 — Database, schemas, synthetic datasets
+Command: `cd backend && python -m pytest tests/unit -q` → **23 passed, 0 failed.**
+| Test file | What it checks | Result |
+|---|---|---|
+| test_models.py (16) | UNKNOWN observation default; all-UNKNOWN incident valid, priority UNKNOWN, completeness 0, no destination; completeness counted; bad status (DIAGNOSED, MAYBE) rejected; UNKNOWN with a value rejected; unsupported observation key rejected; every model has version + created_at; unknown fields rejected; R1 ⇔ MANDATORY_PRE_ALERT ⇔ mandatory; ack validity window, ACK_LIMITED needs limitation, REVOKED needs revoked_at_version; Decision only by DISPATCHER/MEDICAL_CONTROL; coordinator needs hospital; Mongo `_id` round trip; seed files valid (12 hospitals, 8 incidents, 3 non-participating, no destinations); required scenarios covered | PASS |
+| test_data_rules.py (4) | No Aadhaar/ABHA/health-id field in any model (nested); none in seed files or backend code; `sim_ground_truth` constant; no ground-truth reference in uerp/, services/, routes/, core/, models/, seed/, routing/, server.py | PASS |
+| test_seed_and_indexes.py (3) | Seed twice on a separate test database: counts unchanged, second run inserts 0; duplicate processed_events.event_id and duplicate (incident, hospital, version) acknowledgement raise DuplicateKeyError, higher version accepted; no update/delete path on audit_events anywhere in backend code | PASS |
+Test database `<DB_NAME>_unit_test_seed` dropped after each test; verified none remains.
+
+Seed on app database (`python -m seed.seed`, run twice):
+| Run | hospitals | incidents | users | audit_events | non-participating |
+|---|---|---|---|---|---|
+| 1 | inserted 12 | inserted 8 | 0 | 20 | H-05, H-07, H-11 |
+| 2 | inserted 0, already present 12 | inserted 0, already present 8 | 0 | 20 | H-05, H-07, H-11 |
+
+Collections after seeding (count, indexes): acknowledgements 0 [ack_id, incident_hospital_version]; audit_events 20 [event_id, created_desc]; decisions 0 [decision_id, incident_created]; evidence 0 [incident_hospital_dim_version]; hospitals 12 [hospital_id]; incidents 8 [incident_id, status]; outcomes 0 [incident_id]; processed_events 0 [event_id]; proposals 0 [proposal_id, incident_status]; restrictions 0 [hospital_version]; users 0 [user_id]; verification_requests 0 [request_id, incident_id]; status_checks 0 (scaffold leftover, unused).
+`GET /api/health` after the server.py refactor: HTTP 200, `database: OK`.
+Secrets scan (`git grep` for live/test keys, password hashes, private keys): no matches.
+Frontend: REPORTED badge border change — Jest 25/25 PASS; greyscale screenshot shows REPORTED bordered, EXPIRED unbordered.
+
+Simulated data sources so far: synthetic hospital names/capabilities/participation and synthetic incidents (seed files). Simulator not built yet (Step 10).
 
 ## Future / deferred functionality
 Not tested — not implemented: live hospital integrations, real telephony, live traffic, clinical validation, large-scale evaluation, DPDP assessment.

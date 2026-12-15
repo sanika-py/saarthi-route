@@ -6,9 +6,9 @@ Steps may not be reordered. If a step is BLOCKED, work stops and is reported; it
 | Step | Task | Depends on | Status | Evidence | Blockers |
 |---|---|---|---|---|---|
 | 01 | Project setup, documentation, architecture | none | VERIFIED | /api/health 200 OK (local + preview); `/` screenshot shows response; all docs created; .env.example names only (TEST_REPORT.md) ; DESIGN.md Part 1 byte-identical to uploaded design.md (SHA-256 match) | Approved by user. Auth method (D-06) carried to Step 04 |
-| 02 | Design system and application shell | 01 | IN PROGRESS | Jest 25/25; testing agent iteration_1 frontend 100%; screenshots of /design at 1920 and 375 (+greyscale); contrast ratios in TEST_REPORT.md | Awaiting user approval |
-| 03 | Database, schemas, synthetic datasets | 01 | NOT STARTED | | |
-| 04 | Backend foundation and API contracts | 03 | NOT STARTED | | Needs auth decision D-06 |
+| 02 | Design system and application shell | 01 | VERIFIED | Jest 25/25; testing agent iteration_1 frontend 100%; screenshots of /design at 1920 and 375 (+greyscale); contrast ratios in TEST_REPORT.md | Approved by user |
+| 03 | Database, schemas, synthetic datasets | 01 | IN PROGRESS | pytest unit 23/23; seed twice: 12 hospitals + 8 incidents inserted then 0 inserted, counts unchanged; non-participating H-05/H-07/H-11; 13 collections + unique indexes listed (TEST_REPORT.md) | Awaiting user approval |
+| 04 | Backend foundation and API contracts | 03 | NOT STARTED | | Sign-in decided: Emergent-managed Google, first admin sanikachougule18@gmail.com |
 | 05 | Dispatcher console and incident management | 02, 04 | NOT STARTED | | |
 | 06 | Hospital portal and ambulance status | 02, 04 | NOT STARTED | | |
 | 07 | Evidence-Aware Reception Engine | 04, 06 | NOT STARTED | | |

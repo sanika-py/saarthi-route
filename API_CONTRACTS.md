@@ -50,8 +50,8 @@ Rules: duplicate `event_id` → no-op (200, `duplicate: true`); lower `version` 
 ## Collections (Build Book 9.1)
 | Collection | Key fields |
 |---|---|
-| users | username, role, hospital_id (coordinators) |
-| hospitals | hospital_id, name, lat, lng, declared_capabilities[], participating, data_source (PUBLIC/SYNTHETIC) |
+| users | user_id (sign-in provider id), email, role (ADMIN/DISPATCHER/MEDICAL_CONTROL/HOSPITAL_COORDINATOR/AMBULANCE_VIEWER/PENDING), hospital_id (coordinators), env — no password (Emergent-managed Google sign-in) |
+| hospitals | hospital_id, name, locality, lat, lng, declared_capabilities[], participating, data_source (PUBLIC/SYNTHETIC location), location_reference, synthetic_record |
 | incidents | incident_id, priority, completeness_pct, observations{value,status UNKNOWN/SUSPECTED/ASSESSED,source}, capability_requirements[], current_destination_id, ambulance_id, status |
 | evidence | incident_id, hospital_id, dimension (capability/reception/temporal/integrity), state, source, reported_at, version |
 | acknowledgements | ack_id, incident_id, hospital_id, evidence_source, responder_ref, confirmed_at, valid_from, valid_until, limitations[], version, status (ACTIVE/REVOKED/SUPERSEDED), revoked_at_version |

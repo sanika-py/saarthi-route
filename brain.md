@@ -75,20 +75,25 @@ A step is VERIFIED only when its own acceptance criteria and every invariant tes
 Modular monolith (diagrams in ARCHITECTURE.md): React SPA → REST `/api` + WebSocket (or 3-second polling fallback) → FastAPI app with routers/services → `uerp/` pure engines → MongoDB. `simulation/` is a separate package; ground truth in its own collection; engines have no import path or DB access to it.
 
 ## 6. Directory structure
-Current (actual, after Step 01):
+Current (actual, after Step 03):
 ```
 /app
 ├── brain.md  TASKS.md  DESIGN.md  ARCHITECTURE.md  API_CONTRACTS.md  TEST_REPORT.md  README.md  .gitignore
 ├── backend/   server.py  requirements.txt  pytest.ini  .env (platform-managed)  .env.example
+│   ├── core/        db.py (client, indexes, append-only audit helper)
+│   ├── models/      base user hospital incident evidence acknowledgement verification decision restriction outcome audit
+│   ├── seed/        hospitals.json scenarios.json seed.py
+│   ├── simulation/  ground_truth.py (collection-name constant only)
+│   └── tests/       conftest.py  unit/{test_models,test_data_rules,test_seed_and_indexes}.py
 ├── frontend/  package.json  craco.config.js  tailwind.config.js  .env (platform-managed)  .env.example
-│   └── src/   App.js (smoke page)  index.js  App.css  index.css  components/ui/ (shadcn, scaffold)
-├── memory/    test_credentials.md
+│   └── src/   App.js  index.js  index.css  styles/  components/  pages/  tests/  setupTests.js  components/ui/ (shadcn)
+├── memory/    test_credentials.md  PRD.md
 └── tests/     (scaffold, empty)
 ```
 Planned (created in the step that first uses each file; no placeholder files):
 ```
-backend/core/ models/ routes/ services/ uerp/ routing/ simulation/ seed/ tests/{unit,api,integration,safety,simulation}
-frontend/src/styles/ components/ pages/ api/ tests/
+backend/routes/ services/ uerp/ routing/ tests/{api,integration,safety,simulation}
+frontend/src/api/
 ```
 Scaffold adaptation: backend entry stays `backend/server.py` (supervisor-managed, port 8001); frontend is CRA + craco, JavaScript (not TypeScript), path alias `@/` → `src/`.
 
@@ -101,13 +106,30 @@ Contrast (measured, WCAG): ink on white 20.03, peach 14.67, mint 15.32, lavender
 
 ## 8. Database models
 MongoDB, every document has `_id`, `created_at`, `version`. Idempotent upserts; per-document version for concurrency; no multi-document transactions assumed.
-Collections: users, hospitals, incidents, evidence, acknowledgements, verification_requests, decisions, proposals, restrictions, outcomes, audit_events (append-only), processed_events (unique event_id), sim_ground_truth (simulator-only). Field lists: Build Book 9.1, mirrored in API_CONTRACTS.md. Not yet created (Step 03).
+Collections: users, hospitals, incidents, evidence, acknowledgements, verification_requests, decisions, proposals, restrictions, outcomes, audit_events (append-only), processed_events (unique event_id), sim_ground_truth (simulator-only, name constant in simulation/ground_truth.py).
+Implemented in Step 03 as Pydantic v2 models (`backend/models/`), all extending `BaseDocument` (`_id`↔`id` as str, `created_at` UTC, `version` ≥ 1, unknown fields rejected; `to_mongo()` / `from_mongo()`).
+| Model | Key fields and rules |
+|---|---|
+| User | user_id (sign-in provider id), email, role (ADMIN, DISPATCHER, MEDICAL_CONTROL, HOSPITAL_COORDINATOR, AMBULANCE_VIEWER, PENDING — default PENDING = no access), hospital_id (required for coordinators), env. No password field. |
+| Hospital | hospital_id `H-NN`, name, locality, lat/lng (Mumbai bounds), declared_capabilities[], participating, data_source (location provenance PUBLIC/SYNTHETIC), location_reference, synthetic_record=true |
+| Incident | incident_id `INC-NNNN`, patient_ref `SYN-PT-NNNN`, scenario, priority (P1/P2/P3/UNKNOWN), observations{age_band, consciousness, breathing, chest_pain, major_bleeding, mechanism} each {value, status UNKNOWN/SUSPECTED/ASSESSED, source UNKNOWN/CALLER/DISPATCHER/CREW} defaulting to UNKNOWN (UNKNOWN must have no value; others need one; other keys rejected), completeness_pct computed, capability_requirements[], current_destination_id (null until a decision), ambulance_id `AMB-NN`, status, location |
+| Evidence | incident_id, hospital_id, dimension (capability/reception/temporal/integrity), state (8 states), source (REGISTRY/PORTAL/PHONE_RECORDED/SYNTHETIC_FEED/DISPATCHER), reported_at, detail |
+| Acknowledgement | ack_id, incident_id, hospital_id, evidence_source PORTAL/PHONE_RECORDED, response_type ACK/ACK_LIMITED/UNABLE_TO_CONFIRM, responder_ref, confirmed_at, valid_from < valid_until, limitations[] (required for ACK_LIMITED), status ACTIVE/REVOKED/SUPERSEDED, revoked_at_version (set exactly when REVOKED) |
+| VerificationRequest | request_id, incident_id, hospital_id, output (6 outputs), rule_id R0–R6, reason, mandatory, status (PENDING/SENT/RESPONDED/NO_RESPONSE/CANCELLED). MANDATORY_PRE_ALERT ⇔ R1 ⇔ mandatory (SI-8) |
+| Decision | decision_id, incident_id, from/to hospital, authorised_by {user_id, role DISPATCHER or MEDICAL_CONTROL only} (SI-1), rationale, consequences_shown |
+| Proposal | proposal_id, incident_id, trigger, candidate_hospital_id, consequences, status PENDING/ACCEPTED/DECLINED/EXPIRED |
+| Restriction | hospital_id, scope, capabilities_affected[], reported_at, active |
+| Outcome | incident_id, arrival_at, handover_at, reception_as_expected, capability_mismatch, destination_changed, further_transfer, mismatch_reason, outcome_source |
+| AuditEvent | event_id, actor, action, entity, before, after — inserted only via `core.db.append_audit` |
+| ProcessedEvent | event_id |
+Indexes (`core/db.py`, created on startup and by seed): unique users.user_id, hospitals.hospital_id, incidents.incident_id, acknowledgements.ack_id, acknowledgements(incident_id, hospital_id, version), verification_requests.request_id, decisions.decision_id, proposals.proposal_id, restrictions(hospital_id, version), outcomes.incident_id, audit_events.event_id, processed_events.event_id; plus lookup indexes on incidents.status, evidence(incident, hospital, dimension, version), decisions(incident, created_at), proposals(incident, status), audit_events.created_at.
+Seeded (app database): hospitals 12, incidents 8, users 0, audit_events 20 (one SEED_INSERT per inserted record). The scaffold's empty `status_checks` collection still exists (unused, not dropped).
 
 ## 9. API contracts
 See API_CONTRACTS.md. Implemented so far: `GET /api/health` only.
 
 ## 10. Environment variable names only
-Backend: MONGO_URL, DB_NAME, JWT_SECRET, ROUTING_MODE, OSRM_URL, DEMO_MODE, CORS_ORIGINS (scaffold).
+Backend: MONGO_URL, DB_NAME, JWT_SECRET (now unused — sign-in is Emergent-managed, see D-06), ROUTING_MODE, OSRM_URL, DEMO_MODE, CORS_ORIGINS (scaffold), ADMIN_EMAIL (added in Step 04; first administrator).
 Frontend: REACT_APP_BACKEND_URL (scaffold, required), REACT_APP_DEMO_MODE.
 Templates: `backend/.env.example`, `frontend/.env.example` (names only).
 
@@ -115,8 +137,11 @@ Templates: `backend/.env.example`, `frontend/.env.example` (names only).
 | Item | Status |
 |---|---|
 | OpenStreetMap tiles, OSRM public routing | Real (rate-limited public service; stored-route fallback) |
-| Hospital names/locations | Partly real (public areas) or SYNTHETIC, labelled per record |
-| Hospital readiness, capabilities availability, acks, restrictions | Simulated |
+| Hospital registry `seed/hospitals.json` (12) | Names SYNTHETIC ("Synthetic Hospital A–L"); declared capabilities and participation SYNTHETIC; locations PUBLIC — each is the OpenStreetMap Nominatim point for a Mumbai locality (OSM node/way id in `location_reference`), not the location of any real hospital. No real hospital, no partnership. |
+| Participation | SYNTHETIC: H-05 Chembur, H-07 Colaba, H-11 Borivali non-participating; other 9 participating |
+| Incidents `seed/scenarios.json` (8) | SYNTHETIC: patient refs SYN-PT-0001..0008, no names or identifiers; observations synthetic. Locations: INC-0001–0003 PUBLIC OSM locality points (Goregaon, Kurla, Worli); INC-0004–0008 SYNTHETIC coordinates |
+| Users | None seeded. Real accounts created on first Google sign-in (Step 04) |
+| Hospital readiness, capability availability, acks, restrictions | Simulated (none seeded yet) |
 | Hospital acknowledgement portal | Functional simulation (real accounts, synthetic hospitals) |
 | Telephone verification | Structured dispatcher entry (no real telephony) |
 | Patient observations, traffic, monsoon closures, handovers | Simulated |
@@ -128,38 +153,49 @@ Templates: `backend/.env.example`, `frontend/.env.example` (names only).
 - D-03 `/api/health` pings MongoDB and returns `status: OK` or `DEGRADED`.
 - D-04 `.env` files remain platform-managed (the scaffold keeps them for preview); `.env.example` templates hold names only and are explicitly tracked.
 - D-05 Frontend template adds REACT_APP_BACKEND_URL (required by scaffold for every API call) and REACT_APP_DEMO_MODE beyond the six listed backend names — justification: the frontend cannot reach the backend without the first; the second lets the banner be config-driven.
-- D-06 OPEN — authentication method. The approved plan-mode plan specifies Emergent-managed sign-in (email + password and Google) with admin-assigned roles; Build Book A8 and the JWT_SECRET variable describe seeded demo accounts with self-issued JWT. To be confirmed by the user before Step 04. JWT_SECRET is kept in the template as instructed.
+- D-06 RESOLVED — sign-in is Emergent-managed Google sign-in (user choice). First administrator: sanikachougule18@gmail.com (via ADMIN_EMAIL in Step 04). Everyone else starts as PENDING (no access) until an admin assigns a role (and hospital for coordinators). Consequence for Step 03: Build Book's "seed demo users with passwords" is not applied — no users and no passwords are seeded; JWT_SECRET is unused.
+- D-07 RESOLVED
 - D-08 Step 02 extra file justifications: `components/navItems.js` (single nav list shared by SideRail and BottomNav), `pages/ScreenPending.jsx` (one empty-state page reused for all not-yet-built routes, avoids six placeholder files), `pages/Login.jsx`, `src/setupTests.js` (Jest polyfills for React Router 7), `package.json` `jest.moduleNameMapper` (Jest 27 cannot resolve `react-router/dom` package export). No dependency added other than @fontsource/lexend. Unit tests use React's own `act` + `react-dom/client` instead of adding @testing-library.
 - D-09 `/` redirects to `/console`; the Step 01 health smoke page was removed (endpoint `/api/health` kept). `/design` stays in the rail marked "dev"; remove or gate before production (Step 12).
 - D-10 Ambulance and Inspector nav links point to `/ambulance/unassigned` and `/inspector/unselected` until real IDs exist (Steps 06–07).
 - D-11 Removed the scaffold's Google Fonts (Inter) link from `public/index.html` — no runtime font CDN.
-- D-12 Banner is part of the fixed page frame (never scrolls away); content scrolls inside `#main-content`. — original design.md received (upload "design (1).md") and inserted verbatim as DESIGN.md Part 1 between BEGIN/END markers; byte-identical to the upload (SHA-256 860fd186…d6e1). All Addendum 10.1 hex values match the original. Original gives radius-card 18–22px and radius-large 26–30px as suggestions; the Addendum fixes them at 20px and 28px (within range).
+- D-12 Banner is part of the fixed page frame (never scrolls away); content scrolls inside `#main-content`.
+- D-13 REPORTED badge now has a 1px `--color-muted-strong` border (user request) so it differs from EXPIRED (no border) in greyscale. Deviation from Addendum 10.3 "Sky" fill-only, approved by user.
+- D-14 Hospital names are synthetic ("Synthetic Hospital A (Parel)" …) per the approved plan; `data_source` labels the coordinate provenance. Coordinates were checked against OpenStreetMap Nominatim during Step 03 (one query per locality).
+- D-15 Capability vocabulary (models/base.py): EMERGENCY_GENERAL, TRAUMA_CENTRE, CATH_LAB, STROKE_UNIT, CT_SCAN, NEUROSURGERY, ICU, BURNS_UNIT, PAEDIATRIC_EMERGENCY, OBSTETRIC_EMERGENCY, REPLANTATION_SURGERY (declared by no hospital, used for the no-suitable-destination scenario).
+- D-16 Seed is insert-only (`$setOnInsert` by business key): rerunning never changes or duplicates records; editing a seed file does not update existing records. Seed writes an audit event only when it inserts.
+- D-17 `server.py` now uses `core/db.py`; the scaffold's sample `/api/status` routes were removed.
+- D-18 Unit tests that touch MongoDB use a separate database `<DB_NAME>_unit_test_seed` (guarded) and drop only that database. design.md received (upload "design (1).md") and inserted verbatim as DESIGN.md Part 1 between BEGIN/END markers; byte-identical to the upload (SHA-256 860fd186…d6e1). All Addendum 10.1 hex values match the original. Original gives radius-card 18–22px and radius-large 26–30px as suggestions; the Addendum fixes them at 20px and 28px (within range).
 
 ## 13. Task statuses (mirror of TASKS.md)
 | Step | Task | Status |
 |---|---|---|
 | 01 | Project setup, documentation, architecture | VERIFIED (approved by user) |
-| 02 | Design system and application shell | IN PROGRESS (all acceptance checks passed; awaiting user approval) |
-| 03–12 | — | NOT STARTED |
+| 02 | Design system and application shell | VERIFIED (approved by user) |
+| 03 | Database, schemas, synthetic datasets | IN PROGRESS (all acceptance checks passed; awaiting user approval) |
+| 04–12 | — | NOT STARTED |
 
 ## 14. Files created and modified
 Step 01 created: brain.md, TASKS.md, DESIGN.md, ARCHITECTURE.md, API_CONTRACTS.md, TEST_REPORT.md, backend/.env.example, frontend/.env.example.
 Step 02 created: frontend/src/styles/tokens.css, styles/base.css, components/{DemoBanner,AppShell,SideRail,BottomNav,PrimaryButton,SectionHeader,MetricCard,StateViews,EvidenceBadge}.jsx, components/navItems.js, pages/{DesignGallery,ScreenPending,Login}.jsx, src/setupTests.js, src/tests/{EvidenceBadge,contrast,AppShell}.test.js.
 Step 02 modified: frontend/src/App.js (router), src/index.js (font + token imports), src/index.css (removed scaffold body font), tailwind.config.js (sa-* tokens), public/index.html (title, removed Inter CDN), package.json (@fontsource/lexend, jest moduleNameMapper).
+Step 03 created: backend/core/{__init__,db}.py, backend/models/{__init__,base,user,hospital,incident,evidence,acknowledgement,verification,decision,restriction,outcome,audit}.py, backend/seed/{__init__.py,hospitals.json,scenarios.json,seed.py}, backend/simulation/{__init__,ground_truth}.py, backend/tests/{__init__,conftest}.py, backend/tests/unit/{__init__,test_models,test_data_rules,test_seed_and_indexes}.py.
+Step 03 modified: backend/server.py (uses core/db; scaffold /api/status removed), frontend/src/components/EvidenceBadge.jsx (REPORTED border).
 Step 01 follow-up modified: DESIGN.md (Part 1 filled with original design.md verbatim).
 Step 01 modified: README.md (rewritten), .gitignore (env template rules), backend/server.py (added GET /api/health), frontend/src/App.js (replaced scaffold splash with health smoke page).
 
 ## 15. Actual test results
 See TEST_REPORT.md. Step 01: `GET /api/health` → HTTP 200 `{"status":"OK","database":"OK",...}` on localhost:8001 and on the external preview URL; preview page `/` rendered the response (Playwright screenshot).
 Step 02: Jest 25/25 passed (EvidenceBadge 11, contrast 1, AppShell 13). Testing agent iteration_1: frontend 100% (banner on 9 routes, rail/bottom-nav breakpoints, no horizontal scroll at 375/320, Tab order + focus ring, Lexend computed, zero console errors).
+Step 03: pytest backend/tests/unit 23/23 passed; seed run twice (12/8 inserted, then 0/0 inserted, counts unchanged); Jest 25/25 after badge change.
 
 ## 16. Verified screens
-- `/` smoke page (Step 01) — removed in Step 02.
+- `/design` greyscale badge gallery after the REPORTED border change (Step 03).
 - `/design` at 1920×800 and 375×800 (normal and greyscale); `/hospital` at 375; `/ambulance/unassigned` at 1920. All show banner; no horizontal scroll.
 
 ## 17. Known bugs
 No functional bugs. Open observations:
-- In greyscale, EXPIRED (peach) and REPORTED (sky) have similar light fills with no border; they remain distinguishable by text and glyph (clock vs i) but not by fill alone. Option: add a border to one of them (needs user decision; Addendum 10.3 specifies no border).
+- Resolved in Step 03: REPORTED vs EXPIRED in greyscale (REPORTED now bordered). REPORTED (grey border) and ACKNOWLEDGED (ink border) both have a light fill with a solid border in greyscale; they differ by border darkness, glyph and text.
 - Phone layout has no SAARTHI wordmark (brand is in the desktop rail only). Demo banner wraps to 3 lines at 375/320px.
 - `/design` is reachable on phones only by URL (by design).
 
@@ -167,7 +203,7 @@ No functional bugs. Open observations:
 Preview running at the platform preview URL (in `frontend/.env` REACT_APP_BACKEND_URL). Not deployed to production. Production deploy is a user-initiated action on Emergent and consumes credits; not attempted in Step 01.
 
 ## 19. Exact next action
-Wait for user approval of Step 02. Resolve D-06 (auth method) before Step 04. Next: Step 03 — Database, schemas, synthetic datasets.
+Wait for user approval of Step 03. Next: Step 04 — Backend foundation and API contracts, with Emergent-managed Google sign-in, roles read from the database, ADMIN_EMAIL set to the first administrator.
 
 ## 20. Decision history (date-free)
 | Decision | Reason | Approved by |
@@ -179,3 +215,6 @@ Wait for user approval of Step 02. Resolve D-06 (auth method) before Step 04. Ne
 | DESIGN.md Part 1 = uploaded design.md verbatim | Prompt 01 Step C | User (upload) |
 | Step 01 approved | Acceptance criteria met | User |
 | Unit tests without @testing-library | Prompt 02 limits new dependencies to @fontsource/lexend | Agent (justified, D-08) |
+| Step 02 approved | Acceptance criteria met | User |
+| Emergent-managed Google sign-in; first admin sanikachougule18@gmail.com | Replaces Build Book demo-password accounts | User |
+| REPORTED badge gets a thin border | Greyscale distinction from EXPIRED | User |

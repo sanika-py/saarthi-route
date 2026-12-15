@@ -3,7 +3,7 @@ import { CircleHelp, Info, CircleCheck, Clock, ArrowLeftRight, Slash, Box } from
 // Addendum 10.3: text + glyph + fill + border; colour is never the only signal. Mint is never used here.
 export const EVIDENCE_STATES = {
   UNKNOWN: { label: "Unknown", Icon: CircleHelp, cls: "bg-sa-white text-sa-ink border border-dashed border-sa-ink" },
-  REPORTED: { label: "Reported (unverified)", Icon: Info, cls: "bg-sa-sky text-sa-ink border border-transparent" },
+  REPORTED: { label: "Reported (unverified)", Icon: Info, cls: "bg-sa-sky text-sa-ink border border-sa-muted-strong" },
   ACKNOWLEDGED: { label: "Acknowledged", Icon: CircleCheck, cls: "bg-sa-lavender text-sa-ink border border-sa-ink" },
   EXPIRED: { label: "Expired", Icon: Clock, cls: "bg-sa-peach text-sa-ink border border-transparent" },
   CONFLICTING: { label: "Conflicting", Icon: ArrowLeftRight, cls: "bg-sa-peach text-sa-ink border-2 border-sa-ink" },
