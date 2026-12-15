@@ -5,7 +5,7 @@ Steps may not be reordered. If a step is BLOCKED, work stops and is reported; it
 
 | Step | Task | Depends on | Status | Evidence | Blockers |
 |---|---|---|---|---|---|
-| 01 | Project setup, documentation, architecture | none | IN PROGRESS | /api/health 200 OK (local + preview); `/` screenshot shows response; all docs created; .env.example names only (TEST_REPORT.md) | Awaiting user approval. Original design.md not received (DESIGN.md Part 1). Auth method to confirm (brain.md D-06) |
+| 01 | Project setup, documentation, architecture | none | IN PROGRESS | /api/health 200 OK (local + preview); `/` screenshot shows response; all docs created; .env.example names only (TEST_REPORT.md) ; DESIGN.md Part 1 byte-identical to uploaded design.md (SHA-256 match) | Awaiting user approval. Auth method to confirm (brain.md D-06) |
 | 02 | Design system and application shell | 01 | NOT STARTED | | |
 | 03 | Database, schemas, synthetic datasets | 01 | NOT STARTED | | |
 | 04 | Backend foundation and API contracts | 03 | NOT STARTED | | Needs auth decision D-06 |

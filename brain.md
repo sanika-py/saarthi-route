@@ -94,7 +94,7 @@ Scaffold adaptation: backend entry stays `backend/server.py` (supervisor-managed
 
 ## 7. Design conventions
 See DESIGN.md. Adopted tokens (Addendum 10.1): ink #080808, white #FFFFFF, muted #777777 (18px+ only), muted-strong #5F5F5F (small secondary text), line #EAEAEA, peach #F1D9BB, mint #BCECD2 (route/ETA and simulation only, never on a hospital), lavender #E7CCF3, sky #CAE7F2, brand-backdrop #F7E9FC. Font Lexend. Radii 12/20/28/999. Spacing 4px base.
-Conflict resolutions C1–C9 adopted as written in the Addendum (pending user review).
+Conflict resolutions C1–C9 adopted as written in the Addendum (pending user review). Original design.md also requires: no colour-only status, 44–48px touch targets, visible focus, loading/empty/error/disabled/success states, chart text summaries, no diagnostic interpretation of data.
 Not yet implemented (Step 02).
 
 ## 8. Database models
@@ -127,16 +127,17 @@ Templates: `backend/.env.example`, `frontend/.env.example` (names only).
 - D-04 `.env` files remain platform-managed (the scaffold keeps them for preview); `.env.example` templates hold names only and are explicitly tracked.
 - D-05 Frontend template adds REACT_APP_BACKEND_URL (required by scaffold for every API call) and REACT_APP_DEMO_MODE beyond the six listed backend names — justification: the frontend cannot reach the backend without the first; the second lets the banner be config-driven.
 - D-06 OPEN — authentication method. The approved plan-mode plan specifies Emergent-managed sign-in (email + password and Google) with admin-assigned roles; Build Book A8 and the JWT_SECRET variable describe seeded demo accounts with self-issued JWT. To be confirmed by the user before Step 04. JWT_SECRET is kept in the template as instructed.
-- D-07 OPEN — original design.md was not received as a separate file (only the Build Book PDF). DESIGN.md contains the Addendum verbatim and the tokens the Build Book records as taken from design.md.
+- D-07 RESOLVED — original design.md received (upload "design (1).md") and inserted verbatim as DESIGN.md Part 1 between BEGIN/END markers; byte-identical to the upload (SHA-256 860fd186…d6e1). All Addendum 10.1 hex values match the original. Original gives radius-card 18–22px and radius-large 26–30px as suggestions; the Addendum fixes them at 20px and 28px (within range).
 
 ## 13. Task statuses (mirror of TASKS.md)
 | Step | Task | Status |
 |---|---|---|
-| 01 | Project setup, documentation, architecture | IN PROGRESS (awaiting user approval; acceptance checks passed except DESIGN.md original section, see D-07) |
+| 01 | Project setup, documentation, architecture | IN PROGRESS (all acceptance checks passed; awaiting user approval; D-06 auth still open) |
 | 02–12 | — | NOT STARTED |
 
 ## 14. Files created and modified
 Step 01 created: brain.md, TASKS.md, DESIGN.md, ARCHITECTURE.md, API_CONTRACTS.md, TEST_REPORT.md, backend/.env.example, frontend/.env.example.
+Step 01 follow-up modified: DESIGN.md (Part 1 filled with original design.md verbatim).
 Step 01 modified: README.md (rewritten), .gitignore (env template rules), backend/server.py (added GET /api/health), frontend/src/App.js (replaced scaffold splash with health smoke page).
 
 ## 15. Actual test results
@@ -152,7 +153,7 @@ None recorded.
 Preview running at the platform preview URL (in `frontend/.env` REACT_APP_BACKEND_URL). Not deployed to production. Production deploy is a user-initiated action on Emergent and consumes credits; not attempted in Step 01.
 
 ## 19. Exact next action
-Wait for user approval of Step 01. Resolve D-06 (auth method) and D-07 (original design.md). Then Step 02 — Design system and application shell.
+Wait for user approval of Step 01. Resolve D-06 (auth method). Then Step 02 — Design system and application shell.
 
 ## 20. Decision history (date-free)
 | Decision | Reason | Approved by |
@@ -161,3 +162,4 @@ Wait for user approval of Step 01. Resolve D-06 (auth method) and D-07 (original
 | JavaScript instead of TypeScript | Match scaffold | Approved plan (assumption list) |
 | Prompt-gated execution, Step 01 only | User paused plan execution and issued Prompt 01 | User |
 | No time fields anywhere | User instruction | User |
+| DESIGN.md Part 1 = uploaded design.md verbatim | Prompt 01 Step C | User (upload) |
