@@ -3,7 +3,7 @@ import { useAuth } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
 
 const WS_URL = `${process.env.REACT_APP_BACKEND_URL.replace(/^http/, "ws")}/api/ws`;
-const REFRESH_KEYS = [["incidents"], ["incident"], ["candidates"], ["timeline"], ["summary"], ["hospital-requests"], ["ambulance"]];
+const REFRESH_KEYS = [["incidents"], ["incident"], ["candidates"], ["timeline"], ["summary"], ["hospital-requests"], ["ambulance"], ["evidence"]];
 
 // WebSocket push; if the socket is down, poll every 3 s until it reconnects.
 export const useLiveUpdates = () => {

@@ -1,16 +1,17 @@
 from fastapi import APIRouter, Depends
 
+from core import clock
 from core.db import db
 from core.errors import api_error
 from core.rbac import require_role
 from models import Role
 from routing.stored_adapter import estimate
 from services.ack_service import response_summary
+from services.evidence_service import evaluate_incident, policy_filter
 
 router = APIRouter(prefix="/api")
 READERS = (Role.DISPATCHER, Role.MEDICAL_CONTROL, Role.ADMIN)
 ALERT_TYPES = ["REVOKE", "RESTRICTION", "NO_RESPONSE", "UNABLE_TO_CONFIRM"]
-BROAD_SET = "EMERGENCY_GENERAL"
 
 
 async def _incident(incident_id: str) -> dict:
@@ -27,7 +28,8 @@ async def candidates(incident_id: str, member: dict = Depends(require_role(*READ
     inc = await _incident(incident_id)
     required = set(inc.get("capability_requirements") or [])
     hospitals = await db.hospitals.find({}, {"_id": 0}).to_list(100)
-    permitted = [h for h in hospitals if (required <= set(h["declared_capabilities"]) if required else BROAD_SET in h["declared_capabilities"])]
+    permitted = policy_filter(inc, hospitals)
+    evidence = await evaluate_incident(inc, permitted, clock.now())
     loc = inc["location"]
     latest = {}
     async for a in db.acknowledgements.find({"incident_id": incident_id}, {"_id": 0}).sort("version", 1):
@@ -35,13 +37,14 @@ async def candidates(incident_id: str, member: dict = Depends(require_role(*READ
     open_requests = set(await db.verification_requests.distinct("hospital_id", {"incident_id": incident_id, "status": {"$in": ["PENDING", "SENT"]}}))
     rows = []
     for h in permitted:
+        ev = evidence[h["hospital_id"]]
         rows.append({
             "hospital_id": h["hospital_id"], "name": h["name"], "locality": h["locality"], "lat": h["lat"], "lng": h["lng"],
             "declared_capabilities": h["declared_capabilities"], "participating": h["participating"],
             "data_source": h["data_source"], "is_current_destination": h["hospital_id"] == inc.get("current_destination_id"),
             "route": estimate(loc["lat"], loc["lng"], h["lat"], h["lng"]),
-            # Step 05 stub: no evidence is evaluated until the Evidence Engine (Step 07).
-            "evidence": {"state": "UNKNOWN", "age_min": None, "rule_id": None, "computed": False},
+            "evidence": {"state": ev["display_state"], "decision_state": ev["decision_state"], "label": ev["label"], "age_min": ev["age_min"],
+                         "rule_id": ev["rule_id"], "explanation": ev["explanation"], "arrival_window_covered": ev["arrival_window_covered"], "computed": True},
             "latest_response": response_summary(latest.get(h["hospital_id"])),
             "open_request": h["hospital_id"] in open_requests,
         })

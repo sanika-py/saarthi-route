@@ -80,7 +80,7 @@ const IncidentPanels = ({ incident }) => {
           <SectionHeader title={`Permitted hospitals (${list.length})`} />
           <p className="mb-3 text-sa-caption text-sa-muted-strong">
             {cand.data?.broad_set ? "No capability requirement set: broad set (all hospitals with general emergency care)." : `Required: ${cand.data?.requirements.map(capabilityLabel).join(", ")}.`}
-            {" "}Evidence labels stay Unknown until the Evidence Engine (Step 07).
+            {" "}Evidence labels come from the Evidence Engine, recomputed on every read.
           </p>
           {cand.data?.abstain ? (
             <div className="rounded-sa-card bg-sa-ink p-5 text-sa-white" role="alert" data-testid="abstain-card">
@@ -89,7 +89,7 @@ const IncidentPanels = ({ incident }) => {
             </div>
           ) : (
             <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2" data-testid="candidate-list">
-              {list.map((c) => <CandidateCard key={c.hospital_id} candidate={c} required={cand.data.requirements}
+              {list.map((c) => <CandidateCard key={c.hospital_id} candidate={c} required={cand.data.requirements} incidentId={incident.incident_id}
                 onRequest={me?.role === "DISPATCHER" ? sendRequest : undefined} requesting={!!busy} />)}
             </ul>
           )}

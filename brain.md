@@ -177,6 +177,8 @@ Templates: `backend/.env.example`, `frontend/.env.example` (names only).
 - D-27 Incident edit after creation covers observations and capability requirements (PATCH); scenario/priority/ambulance/location are set at creation only (priority patchable via API, no UI yet).
 - D-28 Live refresh: `hooks/useLiveUpdates.js` (WebSocket, falls back to 3 s refetch while disconnected). Open editors keep their draft on live refresh and show a notice if the incident changed underneath; saving then gets 409 VERSION_CONFLICT.
 - D-29 Map: react-leaflet 5 + leaflet 1.9.4, OSM tiles with attribution, circle markers (no green). Falls back to a coordinate list only after 6 tile errors with no tile loaded. design.md received (upload "design (1).md") and inserted verbatim as DESIGN.md Part 1 between BEGIN/END markers; byte-identical to the upload (SHA-256 860fd186…d6e1). All Addendum 10.1 hex values match the original. Original gives radius-card 18–22px and radius-large 26–30px as suggestions; the Addendum fixes them at 20px and 28px (within range).
+- D-37 Step 07 engine (`uerp/evidence_engine.py`, pure, injected clock): four dimensions per hospital. Capability: registry declaration = REPORTED (E-CAP-1), missing = UNKNOWN (E-CAP-0), restriction hitting a required capability or a feed report of unavailability = CONFLICTING (E-CAP-2/3). Reception: none/silence UNKNOWN (E-REC-0/1), revoked (E-REC-2), unable-to-confirm UNKNOWN (E-REC-3), expired at valid_until inclusive (E-REC-4), not started REPORTED (E-REC-5), later general restriction or feed "unavailable" = CONFLICTING (E-REC-6), valid ack ACKNOWLEDGED (E-REC-7), feed/restriction with no ack REPORTED (E-REC-8/9/10). Temporal E-TMP-0..6 (arrival-window coverage). Integrity E-INT-0..3 (revocation outranks older records; two active records conflict). Overall = reception plus any REVOKED/CONFLICTING/EXPIRED dimension, by precedence; registry capability alone never raises the label. Not-covered ack displays "Acknowledged — arrival window not covered", decision_state REPORTED. Cached input → CACHED with age unless REVOKED/CONFLICTING/EXPIRED.
+- D-38 Engine inputs: acknowledgements, active restrictions, and incident events of type REPORT (payload dimension/claim/capability/detail via POST /api/events) and NO_RESPONSE. Arrival window = the one fixed when the reception request was sent, else stored estimate from now. `uerp/exception_protocol.py` holds the pure ack/limitation/unable/phone/revocation/restriction/no-response/affected-incident rules used by `services/ack_service.py`. ACK_DEFAULT_VALIDITY_MIN raised to 60 (synthetic).
 - D-30 Step 06 manual reception request (justified addition): `POST /api/incidents/{id}/reception-requests` (dispatcher, participating hospitals only, one open request per hospital) so the portal can be exercised before the Step 08 engine. Stored in `verification_requests` with origin DISPATCHER and no rule/output; never the mandatory pre-alert. Departure never waits for it (SI-2).
 - D-31 Versions are server-set. Client sends `based_on_version` = the latest acknowledgement-or-revocation version it saw (`response_version`, 0 if none); anything else → 409 STALE (SI-4). New version = next per-(incident, hospital) version in `incident_events`, shared with NO_RESPONSE and RESTRICTION notices. Duplicate `event_id` → no-op.
 - D-32 Portal responder reference = the signed-in coordinator (`HOSPITAL_COORDINATOR:<user id>`); phone verifications require the hospital desk/role spoken to plus the recording dispatcher id. Validity window default 30 min (`uerp/params.py`, synthetic). Responses are refused for non-active incidents.
@@ -194,8 +196,9 @@ Templates: `backend/.env.example`, `frontend/.env.example` (names only).
 | 03 | Database, schemas, synthetic datasets | VERIFIED (approved by user) |
 | 04 | Backend foundation and API contracts | VERIFIED (approved by user) |
 | 05 | Dispatcher console and incident management | VERIFIED (approved by user) |
-| 06 | Hospital portal and ambulance status | IN PROGRESS (all acceptance checks passed; awaiting user approval) |
-| 07–12 | — | NOT STARTED |
+| 06 | Hospital portal and ambulance status | VERIFIED (approved by user) |
+| 07 | Evidence-Aware Reception Engine | IN PROGRESS (built, unit/API tested; browser walk-through and testing agent pending) |
+| 08–12 | — | NOT STARTED |
 
 ## 14. Files created and modified
 Step 01 created: brain.md, TASKS.md, DESIGN.md, ARCHITECTURE.md, API_CONTRACTS.md, TEST_REPORT.md, backend/.env.example, frontend/.env.example.
@@ -239,7 +242,7 @@ No functional bugs. Open observations:
 Preview running at the platform preview URL (in `frontend/.env` REACT_APP_BACKEND_URL). Not deployed to production. Production deploy is a user-initiated action on Emergent and consumes credits; not attempted in Step 01.
 
 ## 19. Exact next action
-Wait for user approval of Step 06. Next: Step 07 — Evidence-Aware Reception Engine.
+Step 07 (paused by user for wrap-up): finish verification — browser walk-through of the Inspector while an acknowledgement is expired, revoked and made conflicting through the portal (needs a short validity choice on the portal; currently API only), then testing agent, then user approval. Next after that: Step 08 — Selective Verification Engine.
 
 ## 20. Decision history (date-free)
 | Decision | Reason | Approved by |

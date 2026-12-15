@@ -6,7 +6,7 @@ export const NAV_ITEMS = [
   { to: "/console", match: "/console", label: "Operations console", short: "Console", icon: LayoutDashboard, id: "console", roles: OPS },
   { to: "/hospital", label: "Hospital portal", short: "Hospital", icon: Building2, id: "hospital", roles: ["HOSPITAL_COORDINATOR"] },
   { to: "/ambulance/unassigned", match: "/ambulance", label: "Ambulance status", short: "Crew", icon: Ambulance, id: "ambulance", roles: ["AMBULANCE_VIEWER", ...OPS] },
-  { to: "/inspector/unselected", match: "/inspector", label: "Evidence inspector", short: "Evidence", icon: ScanSearch, id: "inspector" },
+  { to: "/inspector/unselected", match: "/inspector", label: "Evidence inspector", short: "Evidence", icon: ScanSearch, id: "inspector", roles: OPS },
   { to: "/evaluation", label: "Evaluation", short: "Eval", icon: FlaskConical, id: "evaluation" },
   { to: "/outcomes", label: "Outcomes", short: "Outcomes", icon: ClipboardCheck, id: "outcomes" },
   { to: "/admin/users", label: "Users and roles", short: "Users", icon: Users, id: "users", roles: ["ADMIN"] },

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { EvidenceBadge } from "./EvidenceBadge";
 import { SecondaryButton } from "./PrimaryButton";
 import { capabilityLabel, RESPONSE_LABEL } from "../constants/saarthi";
@@ -18,7 +19,7 @@ const LatestResponse = ({ c }) => {
   );
 };
 
-export const CandidateCard = ({ candidate, required = [], onRequest, requesting }) => {
+export const CandidateCard = ({ candidate, required = [], onRequest, requesting, incidentId }) => {
   const c = candidate;
   const r = c.route;
   return (
@@ -30,7 +31,7 @@ export const CandidateCard = ({ candidate, required = [], onRequest, requesting 
             {c.hospital_id} · {c.locality} · location {c.data_source === "PUBLIC" ? "public locality point" : "synthetic"}
           </p>
         </div>
-        <EvidenceBadge state={c.evidence.state} />
+        <EvidenceBadge state={c.evidence.state} detail={c.evidence.state === "ACKNOWLEDGED" && c.evidence.arrival_window_covered === false ? "arrival window not covered" : undefined} />
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sa-label sm:grid-cols-3">
         <div>
@@ -54,6 +55,12 @@ export const CandidateCard = ({ candidate, required = [], onRequest, requesting 
           </li>
         ))}
       </ul>
+      {c.evidence.explanation && (
+        <p className="mt-3 text-sa-caption" data-testid={`candidate-evidence-explanation-${c.hospital_id}`}>
+          {c.evidence.explanation} <span className="text-sa-muted-strong">· rule {c.evidence.rule_id}</span>{" "}
+          {incidentId && <Link to={`/inspector/${incidentId}?hospital=${c.hospital_id}`} className="font-medium underline underline-offset-4" data-testid={`why-label-${c.hospital_id}`}>Why this label?</Link>}
+        </p>
+      )}
       {c.latest_response !== undefined && <LatestResponse c={c} />}
       {c.is_current_destination && <p className="mt-2 text-sa-caption font-semibold">Current authorised destination</p>}
       {onRequest && c.participating && (

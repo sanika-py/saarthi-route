@@ -13,11 +13,11 @@ import IncidentDetail from "./pages/IncidentDetail";
 import IncidentForm from "./pages/IncidentForm";
 import HospitalPortal from "./pages/HospitalPortal";
 import AmbulanceStatus from "./pages/AmbulanceStatus";
+import EvidenceInspector from "./pages/EvidenceInspector";
 import { useMe } from "./components/auth/AuthGate";
 import { homeFor } from "./components/navItems";
 
 const PENDING = [
-  { path: "/inspector/:incidentId", id: "inspector", title: "Evidence inspector", subtitle: "Why each hospital carries its evidence label.", step: "07" },
   { path: "/evaluation", id: "evaluation", title: "Simulation and evaluation", subtitle: "Baselines B1–B5 against UERP 2.0, measured results only.", step: "10" },
   { path: "/outcomes", id: "outcomes", title: "Outcome reconciliation", subtitle: "Arrival, handover and mismatch records.", step: "10" },
 ];
@@ -53,6 +53,7 @@ function App() {
               <Route path="/console" element={<OpsOnly><Console /></OpsOnly>} />
               <Route path="/hospital" element={<HospitalPortal />} />
               <Route path="/ambulance/:id" element={<AmbulanceStatus />} />
+              <Route path="/inspector/:incidentId" element={<OpsOnly><EvidenceInspector /></OpsOnly>} />
               <Route path="/incidents/new" element={<OpsOnly><IncidentForm /></OpsOnly>} />
               <Route path="/incidents/:id" element={<OpsOnly><IncidentDetail /></OpsOnly>} />
               <Route path="/admin/users" element={<UsersAdmin />} />

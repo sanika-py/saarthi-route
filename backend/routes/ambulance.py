@@ -1,11 +1,13 @@
 from fastapi import APIRouter, Depends
 
+from core import clock
 from core.db import db
 from core.errors import api_error
 from core.rbac import require_role
-from models import Role, now_utc
+from models import Role
 from routing.stored_adapter import estimate
 from services.ack_service import latest_ack, response_summary
+from services.evidence_service import evaluate_incident
 
 router = APIRouter(prefix="/api")
 VIEWERS = (Role.AMBULANCE_VIEWER, Role.DISPATCHER, Role.MEDICAL_CONTROL, Role.ADMIN)
@@ -24,10 +26,13 @@ async def _destination_block(inc: dict) -> dict:
     h = await db.hospitals.find_one({"hospital_id": dest_id}, {"_id": 0})
     loc = inc["location"]
     restrictions = await db.restrictions.find({"hospital_id": dest_id, "active": True}, {"_id": 0, "scope": 1, "version": 1, "reported_at": 1}).to_list(20)
+    ev = (await evaluate_incident(inc, [h], clock.now()))[dest_id]
+    summary = response_summary(await latest_ack(inc["incident_id"], dest_id)) or {}
     return {
         "destination": {k: h[k] for k in ("hospital_id", "name", "locality", "participating")},
         "route": estimate(loc["lat"], loc["lng"], h["lat"], h["lng"]),
-        "reception": response_summary(await latest_ack(inc["incident_id"], dest_id)) or {"state": "UNKNOWN", "note": "No response recorded"},
+        "reception": {**summary, "state": ev["display_state"], "label": ev["label"], "note": ev["explanation"],
+                      "decision_state": ev["decision_state"], "rule_id": ev["rule_id"]},
         "restrictions": restrictions,
     }
 
@@ -37,7 +42,7 @@ async def ambulance_status(ambulance_id: str, member: dict = Depends(require_rol
     """Read-only crew view. Minimum necessary data: no observations, no patient reference."""
     if not ambulance_id.startswith("AMB-") or len(ambulance_id) != 6:
         raise api_error(404, "Unknown ambulance ID")
-    out = {"ambulance_id": ambulance_id, "generated_at": now_utc().isoformat(), "incident": None}
+    out = {"ambulance_id": ambulance_id, "generated_at": clock.now().isoformat(), "incident": None}
     inc = await db.incidents.find_one({"ambulance_id": ambulance_id, "status": "ACTIVE"}, {"_id": 0}, sort=[("created_at", -1)])
     if not inc:
         return out

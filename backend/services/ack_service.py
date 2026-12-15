@@ -2,17 +2,20 @@
 Records evidence only: nothing here reads or changes a destination (SI-1) and silence is never acceptance (SI-5)."""
 import uuid
 from contextlib import suppress
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from pymongo.errors import DuplicateKeyError
 
+from core import clock
 from core.db import db
 from core.errors import api_error
 from core.realtime import hub
 from models import Acknowledgement, AuditEvent, ProcessedEvent, Restriction, now_utc
 from services.audit_service import audit
+from uerp import exception_protocol as protocol
+from uerp.evidence_engine import ack_state
 
-OPEN = ["PENDING", "SENT"]
+OPEN = list(protocol.OPEN_REQUEST)
 EVENT_TYPE = {"ACK": "ACK", "ACK_LIMITED": "ACK_LIMITED", "UNABLE_TO_CONFIRM": "UNABLE_TO_CONFIRM"}
 
 
@@ -25,26 +28,12 @@ async def latest_ack(incident_id: str, hospital_id: str) -> dict | None:
 
 
 def response_version(ack: dict | None) -> int:
-    """Version of the latest acknowledgement-or-revocation; a new response must be based on it (SI-4)."""
-    if not ack:
-        return 0
-    return ack.get("revoked_at_version") or ack["version"]
+    return protocol.response_version(ack)
 
 
 def reception_state(ack: dict | None, now: datetime | None = None) -> dict:
-    """Display state of the latest response, computed server-side at read time (SI-3)."""
-    now = now or now_utc()
-    if not ack:
-        return {"state": "UNKNOWN", "note": "No response recorded"}
-    if ack["status"] == "REVOKED":
-        return {"state": "REVOKED", "note": "Revoked by hospital"}
-    if ack["response_type"] == "UNABLE_TO_CONFIRM":
-        return {"state": "UNKNOWN", "note": "Hospital unable to confirm"}
-    if now >= ack["valid_until"]:
-        return {"state": "EXPIRED", "note": "Validity window has passed"}
-    if now < ack["valid_from"]:
-        return {"state": "REPORTED", "note": "Validity window not started"}
-    return {"state": "ACKNOWLEDGED", "note": "; ".join(ack.get("limitations") or []) or None}
+    """The hospital's own view of its latest response, computed at read time (SI-3)."""
+    return ack_state(ack, now or clock.now())
 
 
 def response_summary(ack: dict | None) -> dict | None:
@@ -102,7 +91,7 @@ async def _claim(event_id, incident_id, hospital_id, actor, based_on, ref) -> in
     """Gate on the latest response version, claim the event_id and the next per-(incident, hospital) version."""
     ack = await latest_ack(incident_id, hospital_id)
     latest = response_version(ack)
-    if based_on != latest:
+    if not protocol.is_current_basis(based_on, ack):
         await _reject_stale(event_id, incident_id, hospital_id, actor, based_on, latest, claimed=False)
     try:
         await db.processed_events.insert_one(ProcessedEvent(event_id=event_id, incident_id=incident_id, hospital_id=hospital_id, ref=ref).to_mongo())
@@ -122,10 +111,11 @@ async def record_response(*, event_id: str, incident_id: str, hospital_id: str, 
         return await replay(event_id, incident_id, hospital_id)
     now = now_utc()
     request = await db.verification_requests.find_one({"incident_id": incident_id, "hospital_id": hospital_id}, sort=[("created_at", -1)])
-    ack = Acknowledgement(ack_id=ack_id, incident_id=incident_id, hospital_id=hospital_id, evidence_source=source,
-                          response_type=response_type, responder_ref=responder_ref, confirmed_at=now, valid_from=now,
-                          valid_until=now + timedelta(minutes=valid_minutes), limitations=limitations, version=version,
-                          request_id=request["request_id"] if request else None, event_id=event_id, recorded_by=recorded_by)
+    ack = Acknowledgement(**protocol.acknowledgement(
+        ack_id=ack_id, incident_id=incident_id, hospital_id=hospital_id, response_type=response_type, items=limitations,
+        responder_ref=responder_ref, source=source, version=version, now=now, valid_minutes=valid_minutes,
+        request_id=request["request_id"] if request else None, event_id=event_id, recorded_by=recorded_by))
+    limitations = ack.limitations
     payload = {"ack_id": ack_id, "limitations": limitations}
     try:
         await db.incident_events.insert_one(_event(event_id, incident_id, hospital_id, version, EVENT_TYPE[response_type], source, actor, payload))
@@ -148,7 +138,7 @@ async def revoke(*, ack_id: str, event_id: str, based_on_version: int, reason: s
     incident_id, hospital_id = ack["incident_id"], ack["hospital_id"]
     if (dup := await replay(event_id, incident_id, hospital_id)):
         return dup
-    if ack["status"] != "ACTIVE":
+    if not protocol.can_revoke(ack):
         raise api_error(409, f"Only the current active response can be revoked (this one is {ack['status']})", "NOT_ACTIVE")
     version = await _claim(event_id, incident_id, hospital_id, actor, based_on_version, ack_id)
     if version < 0:
@@ -158,8 +148,7 @@ async def revoke(*, ack_id: str, event_id: str, based_on_version: int, reason: s
     except DuplicateKeyError:
         await _reject_stale(event_id, incident_id, hospital_id, actor, based_on_version, version, claimed=True)
     now = now_utc()
-    res = await db.acknowledgements.update_one({"ack_id": ack_id, "status": "ACTIVE"},
-                                               {"$set": {"status": "REVOKED", "revoked_at_version": version, "revoked_at": now, "revoke_reason": reason}})
+    res = await db.acknowledgements.update_one({"ack_id": ack_id, "status": "ACTIVE"}, {"$set": protocol.revocation(version, now, reason)})
     if not res.modified_count:
         raise api_error(409, "This response changed while you were revoking it; reload", "NOT_ACTIVE")
     await audit(AuditEvent(actor=actor, action="RECEPTION_REVOKED", entity=f"incidents/{incident_id}",
@@ -170,10 +159,10 @@ async def revoke(*, ack_id: str, event_id: str, based_on_version: int, reason: s
 
 
 async def affected_incidents(hospital_id: str) -> list[str]:
-    linked = set(await db.verification_requests.distinct("incident_id", {"hospital_id": hospital_id}))
-    linked |= set(await db.acknowledgements.distinct("incident_id", {"hospital_id": hospital_id, "status": "ACTIVE"}))
-    query = {"status": "ACTIVE", "$or": [{"current_destination_id": hospital_id}, {"incident_id": {"$in": sorted(linked)}}]}
-    return sorted(await db.incidents.distinct("incident_id", query))
+    requests = await db.verification_requests.find({"hospital_id": hospital_id}, {"_id": 0, "incident_id": 1, "hospital_id": 1}).to_list(5000)
+    acks = await db.acknowledgements.find({"hospital_id": hospital_id, "status": "ACTIVE"}, {"_id": 0, "incident_id": 1, "hospital_id": 1, "status": 1}).to_list(5000)
+    incidents = await db.incidents.find({"status": "ACTIVE"}, {"_id": 0, "incident_id": 1, "status": 1, "current_destination_id": 1}).to_list(5000)
+    return protocol.affected_incidents(hospital_id, incidents, requests, acks)
 
 
 async def report_restriction(*, event_id: str, hospital_id: str, scope: str, capabilities: list[str], actor: str) -> dict:
@@ -186,8 +175,8 @@ async def report_restriction(*, event_id: str, hospital_id: str, scope: str, cap
     affected = await affected_incidents(hospital_id)
     for _ in range(10):
         last = await db.restrictions.find_one({"hospital_id": hospital_id}, sort=[("version", -1)], projection={"version": 1})
-        r = Restriction(hospital_id=hospital_id, scope=scope, capabilities_affected=capabilities, version=(last["version"] + 1 if last else 1),
-                        reported_by=actor, event_id=event_id, affected_incidents=affected)
+        r = Restriction(**protocol.restriction(hospital_id=hospital_id, scope=scope, capabilities=capabilities, version=(last["version"] + 1 if last else 1),
+                                               now=now_utc(), reported_by=actor, event_id=event_id, affected=affected))
         try:
             await db.restrictions.insert_one(r.to_mongo())
             break
@@ -209,7 +198,9 @@ async def report_restriction(*, event_id: str, hospital_id: str, scope: str, cap
 async def sweep_no_response(now: datetime | None = None) -> list[str]:
     """Server job: an unanswered request past its response window becomes NO_RESPONSE. Acknowledgements are untouched (SI-5)."""
     now = now or now_utc()
-    due = await db.verification_requests.find({"status": {"$in": OPEN}, "response_due_at": {"$lte": now}}, {"_id": 0}).to_list(500)
+    candidates = await db.verification_requests.find({"status": {"$in": OPEN}, "response_due_at": {"$lte": now}}, {"_id": 0}).to_list(500)
+    due_ids = set(protocol.no_response_due(candidates, now))
+    due = [r for r in candidates if r["request_id"] in due_ids]
     marked = []
     for r in due:
         res = await db.verification_requests.update_one({"request_id": r["request_id"], "status": {"$in": OPEN}},

@@ -101,6 +101,18 @@ Testing agent iteration_2 (`/app/test_reports/iteration_2.json`): live Clerk RBA
 
 Not verified: map tile-failure fallback (coded, not triggered in testing).
 
+### Step 07 — Evidence-Aware Reception Engine (in progress)
+| Check | Method | Result |
+|---|---|---|
+| Engine table tests | `pytest tests/unit/test_evidence_engine.py` | 27/27 PASS: all seven display states reached; expiry at the exact boundary (and one second before); arrival window not covered → decision REPORTED; revoked then older ack stays revoked; newer ack restores; superseded ignored; conflicting sources; restriction contradicts capability; cached labelled with age and never hides revocation/expiry; unknown stays unknown; other-incident ack out of scope; purity (same output, inputs unmutated, no DB/simulator imports in uerp/); no "guaranteed/reserved/confirmed bed" wording |
+| Protocol tests | `pytest tests/unit/test_exception_protocol.py` | 4/4 PASS |
+| Evidence API | `pytest tests/api/test_evidence_api.py` | 3/3 PASS: expiry computed at read time with injected clock (also on console candidates); restriction after ack → CONFLICTING; revocation → REVOKED; RBAC |
+| Full suites | pytest / Jest | 97/97; 31/31 |
+| Screenshot | Playwright (dispatcher) | `/inspector/INC-0002?hospital=H-01` at 1920 and 375: four dimensions with badges, rule ids and explanations; no horizontal scroll |
+
+Not yet verified: browser walk-through of expire/revoke/conflict through the portal, and testing-agent run (paused by user).
+
+
 ### Step 06 — Hospital reception portal and ambulance status
 | Check | Method | Result |
 |---|---|---|
