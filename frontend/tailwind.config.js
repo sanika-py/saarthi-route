@@ -12,7 +12,24 @@ module.exports = {
       borderRadius: {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)'
+        sm: 'calc(var(--radius) - 4px)',
+        'sa-small': 'var(--radius-small)',
+        'sa-card': 'var(--radius-card)',
+        'sa-large': 'var(--radius-large)',
+        'sa-pill': 'var(--radius-pill)'
+      },
+      fontSize: {
+        'sa-caption': ['var(--text-caption)', { lineHeight: '1.4' }],
+        'sa-nav': ['var(--text-nav)', { lineHeight: '1.2' }],
+        'sa-label': ['var(--text-label)', { lineHeight: '1.4' }],
+        'sa-body': ['var(--text-body)', { lineHeight: '1.55' }],
+        'sa-section': ['var(--text-section)', { lineHeight: '1.35' }],
+        'sa-metric': ['var(--text-metric)', { lineHeight: '1.1' }],
+        'sa-title-sm': ['var(--text-title-sm)', { lineHeight: '1.2' }],
+        'sa-title': ['var(--text-title)', { lineHeight: '1.2' }]
+      },
+      boxShadow: {
+        'sa-lift': 'var(--shadow-lift)'
       },
       colors: {
         background: 'hsl(var(--background))',
@@ -44,6 +61,18 @@ module.exports = {
         destructive: {
           DEFAULT: 'hsl(var(--destructive))',
           foreground: 'hsl(var(--destructive-foreground))'
+        },
+        sa: {
+          ink: 'var(--color-ink)',
+          white: 'var(--color-white)',
+          muted: 'var(--color-muted)',
+          'muted-strong': 'var(--color-muted-strong)',
+          line: 'var(--color-line)',
+          peach: 'var(--color-peach)',
+          mint: 'var(--color-mint)',
+          lavender: 'var(--color-lavender)',
+          sky: 'var(--color-sky)',
+          backdrop: 'var(--color-brand-backdrop)'
         },
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',

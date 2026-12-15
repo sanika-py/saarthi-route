@@ -1,44 +1,36 @@
-import { useEffect, useState } from "react";
-import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AppShell, BareShell } from "./components/AppShell";
+import Login from "./pages/Login";
+import ScreenPending from "./pages/ScreenPending";
+import DesignGallery from "./pages/DesignGallery";
 
-const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
-
-const HealthCheck = () => {
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    axios
-      .get(`${API}/health`)
-      .then((res) => setResult(res.data))
-      .catch((e) => setError(e.message));
-  }, []);
-
-  return (
-    <main style={{ fontFamily: "system-ui, sans-serif", padding: 24 }}>
-      <div data-testid="demo-banner" style={{ background: "#080808", color: "#fff", padding: "8px 12px", marginBottom: 16 }}>
-        DEMONSTRATION MODE — synthetic data. Not clinically validated. Not for operational emergency use.
-      </div>
-      <h1 style={{ fontSize: 22 }}>SAARTHI — toolchain smoke test</h1>
-      <p>GET /api/health</p>
-      {!result && !error && <p data-testid="health-loading">Loading…</p>}
-      {error && <p data-testid="health-error">Error: {error}</p>}
-      {result && (
-        <pre data-testid="health-response" style={{ background: "#f4f4f4", padding: 12 }}>
-          {JSON.stringify(result, null, 2)}
-        </pre>
-      )}
-    </main>
-  );
-};
+const PENDING = [
+  { path: "/console", id: "console", title: "Operations console", subtitle: "Incidents, candidate hospitals and the verification queue.", step: "05" },
+  { path: "/hospital", id: "hospital", title: "Hospital reception portal", subtitle: "Incoming reception requests for your hospital.", step: "06" },
+  { path: "/ambulance/:id", id: "ambulance", title: "Ambulance status", subtitle: "Approved destination, route and ETA. Read-only.", step: "06" },
+  { path: "/inspector/:incidentId", id: "inspector", title: "Evidence inspector", subtitle: "Why each hospital carries its evidence label.", step: "07" },
+  { path: "/evaluation", id: "evaluation", title: "Simulation and evaluation", subtitle: "Baselines B1–B5 against UERP 2.0, measured results only.", step: "10" },
+  { path: "/outcomes", id: "outcomes", title: "Outcome reconciliation", subtitle: "Arrival, handover and mismatch records.", step: "10" },
+];
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<HealthCheck />} />
+        <Route element={<BareShell />}>
+          <Route path="/login" element={<Login />} />
+        </Route>
+        <Route element={<AppShell />}>
+          <Route path="/" element={<Navigate to="/console" replace />} />
+          {PENDING.map((p) => (
+            <Route key={p.id} path={p.path} element={<ScreenPending {...p} />} />
+          ))}
+          <Route path="/design" element={<DesignGallery />} />
+          <Route
+            path="*"
+            element={<ScreenPending id="not-found" title="Page not found" subtitle="This address does not match a SAARTHI screen." step="—" />}
+          />
+        </Route>
       </Routes>
     </BrowserRouter>
   );
