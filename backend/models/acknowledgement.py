@@ -39,6 +39,11 @@ class Acknowledgement(BaseDocument):
     limitations: list[str] = Field(default_factory=list)
     status: AckStatus = AckStatus.ACTIVE
     revoked_at_version: Optional[int] = None
+    revoked_at: Optional[datetime] = None
+    revoke_reason: Optional[str] = None
+    request_id: Optional[str] = None
+    event_id: Optional[str] = None
+    recorded_by: Optional[str] = None
 
     @model_validator(mode="after")
     def check_rules(self):

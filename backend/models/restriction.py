@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Optional
 
 from pydantic import Field
 
@@ -11,3 +12,6 @@ class Restriction(BaseDocument):
     capabilities_affected: list[Capability] = Field(default_factory=list)
     reported_at: datetime = Field(default_factory=now_utc)
     active: bool = True
+    reported_by: Optional[str] = None
+    event_id: Optional[str] = None
+    affected_incidents: list[str] = Field(default_factory=list)

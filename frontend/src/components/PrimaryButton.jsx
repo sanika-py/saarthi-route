@@ -12,3 +12,14 @@ export const PrimaryButton = ({ children, loading = false, disabled = false, typ
     <span>{children}</span>
   </button>
 );
+
+export const SecondaryButton = ({ children, className = "", type = "button", ...rest }) => (
+  <button
+    type={type}
+    className={`inline-flex min-h-[var(--touch-target)] items-center justify-center gap-2 rounded-sa-pill border border-sa-ink bg-sa-white px-5 text-sa-label font-medium text-sa-ink transition-[transform,background-color] duration-150 hover:bg-sa-backdrop active:scale-[0.98] disabled:cursor-not-allowed disabled:border-sa-line disabled:text-sa-muted-strong ${className}`}
+    {...rest}
+  >
+    {children}
+  </button>
+);
+

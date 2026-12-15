@@ -62,7 +62,8 @@ def test_coordinator_sees_only_own_hospital(client):
     r1 = client.get("/api/hospital/requests", headers=as_user("u_coord1")).json()
     assert [x["request_id"] for x in r1["requests"]] == ["TEST_r1"]
     item = r1["requests"][0]
-    assert set(item) == {"request_id", "incident_id", "hospital_id", "mandatory", "status", "arrival_window", "capability_requirements", "observation_statuses"}
+    assert set(item) == {"request_id", "incident_id", "hospital_id", "mandatory", "status", "arrival_window", "capability_requirements", "observation_statuses",
+                         "origin", "response_due_at", "response_version", "latest_response"}
     assert all(v in ("UNKNOWN", "SUSPECTED", "ASSESSED") for v in item["observation_statuses"].values())
     r2 = client.get("/api/hospital/requests", headers=as_user("u_coord2")).json()
     assert [x["request_id"] for x in r2["requests"]] == ["TEST_r2"]

@@ -37,3 +37,30 @@ export const LOCALITIES = [
 
 export const selectCls = "min-h-[var(--touch-target)] rounded-sa-small border border-sa-line bg-sa-white px-3 text-sa-label";
 export const inputCls = "min-h-[var(--touch-target)] w-full rounded-sa-small border border-sa-line bg-sa-white px-3 text-sa-body disabled:bg-sa-line/40 disabled:text-sa-muted-strong";
+
+// SI-9 wording: an acknowledgement records reception, never a reservation or guarantee.
+export const RESPONSE_LABEL = {
+  ACK: "Reception acknowledged by hospital",
+  ACK_LIMITED: "Reception acknowledged with limitations",
+  UNABLE_TO_CONFIRM: "Hospital unable to confirm",
+};
+export const REQUEST_STATUS = {
+  PENDING: "Awaiting response",
+  SENT: "Awaiting response",
+  RESPONDED: "Responded",
+  NO_RESPONSE: "No response recorded (silence is not acceptance or refusal)",
+  CANCELLED: "Cancelled",
+};
+export const EVENT_TEXT = {
+  ACK: "Reception acknowledged",
+  ACK_LIMITED: "Reception acknowledged with limitations",
+  UNABLE_TO_CONFIRM: "Unable to confirm",
+  REVOKE: "Acknowledgement revoked",
+  RESTRICTION: "Service restriction reported",
+  NO_RESPONSE: "No response",
+  REPORT: "Report received",
+};
+export const PORTAL_DISCLAIMER = "Records reception acknowledgement. Does not reserve beds, staff or equipment.";
+export const hhmm = (t) => (t ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—");
+export const newEventId = () => (window.crypto?.randomUUID ? window.crypto.randomUUID() : `ev-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+

@@ -1,7 +1,24 @@
 import { EvidenceBadge } from "./EvidenceBadge";
-import { capabilityLabel } from "../constants/saarthi";
+import { SecondaryButton } from "./PrimaryButton";
+import { capabilityLabel, RESPONSE_LABEL } from "../constants/saarthi";
 
-export const CandidateCard = ({ candidate, required = [] }) => {
+const LatestResponse = ({ c }) => {
+  const r = c.latest_response;
+  return (
+    <p className="mt-3 text-sa-caption" data-testid={`candidate-response-${c.hospital_id}`} data-state={r?.state || "NONE"}>
+      <span className="text-sa-muted-strong">Latest hospital response: </span>
+      {r ? (
+        <span className="font-semibold">
+          {RESPONSE_LABEL[r.response_type]} · v{r.version} · {r.evidence_source === "PHONE_RECORDED" ? "phone" : "portal"}
+          {r.status === "REVOKED" && ` · REVOKED at v${r.revoked_at_version}`}
+          {r.status === "ACTIVE" && r.state === "EXPIRED" && " · EXPIRED"}
+        </span>
+      ) : "none recorded"}
+    </p>
+  );
+};
+
+export const CandidateCard = ({ candidate, required = [], onRequest, requesting }) => {
   const c = candidate;
   const r = c.route;
   return (
@@ -37,7 +54,13 @@ export const CandidateCard = ({ candidate, required = [] }) => {
           </li>
         ))}
       </ul>
+      {c.latest_response !== undefined && <LatestResponse c={c} />}
       {c.is_current_destination && <p className="mt-2 text-sa-caption font-semibold">Current authorised destination</p>}
+      {onRequest && c.participating && (
+        <SecondaryButton className="mt-3" disabled={requesting} onClick={() => onRequest(c.hospital_id)} data-testid={`send-request-${c.hospital_id}`}>
+          Send reception request
+        </SecondaryButton>
+      )}
     </li>
   );
 };

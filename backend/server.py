@@ -10,12 +10,16 @@ from starlette.middleware.cors import CORSMiddleware
 from core.db import client, db, ensure_indexes
 from core.errors import install_error_handlers
 from core.events import router as events_router
+from routes.acknowledgements import router as acknowledgements_router
+from routes.ambulance import router as ambulance_router
 from routes.auth import router as auth_router
 from routes.console import router as console_router
 from routes.hospitals import router as hospitals_router
 from routes.incidents import router as incidents_router
 from routes.records import router as records_router
 from routes.ws import router as ws_router
+from services.ack_service import sweep_no_response
+from uerp.params import NO_RESPONSE_SWEEP_SECONDS
 
 try:  # launched as `backend.server` (the default)
     from backend.clerk_auth import clerk_router
@@ -46,7 +50,8 @@ async def health():
 
 app.include_router(api_router)
 app.include_router(clerk_router)
-for r in (auth_router, incidents_router, hospitals_router, records_router, events_router, ws_router, console_router):
+for r in (auth_router, incidents_router, hospitals_router, records_router, events_router, ws_router, console_router,
+          acknowledgements_router, ambulance_router):
     app.include_router(r)
 
 app.add_middleware(
@@ -60,14 +65,25 @@ app.add_middleware(
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 
 
+async def no_response_job():
+    while True:
+        await asyncio.sleep(NO_RESPONSE_SWEEP_SECONDS)
+        try:
+            await sweep_no_response()
+        except Exception as exc:  # keep the job alive; the next sweep retries
+            logging.getLogger(__name__).error("no-response sweep failed: %s", exc)
+
+
 @app.on_event("startup")
 async def start_index_build():
     app.state.index_task = asyncio.create_task(ensure_indexes())
+    app.state.sweep_task = asyncio.create_task(no_response_job())
 
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    app.state.index_task.cancel()
-    with suppress(asyncio.CancelledError):
-        await app.state.index_task
+    for task in (app.state.index_task, app.state.sweep_task):
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
     client.close()

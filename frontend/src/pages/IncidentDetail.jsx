@@ -135,8 +135,8 @@ const Timeline = ({ incidentId }) => {
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <List id="evidence-timeline" title="Evidence timeline" rows={d.events} empty="No hospital or feed events yet."
         render={(e) => <li key={e.event_id} className="py-2 text-sa-label"><span className="font-semibold">{e.type}</span> · {e.hospital_id} · v{e.version} · {e.source} · {when(e.received_at)}</li>} />
-      <List id="verification-requests" title="Verification requests" rows={d.verification_requests} empty="None. Selective verification arrives in Step 08."
-        render={(r) => <li key={r.request_id} className="py-2 text-sa-label">{r.hospital_id} · {r.output} ({r.rule_id}) · {r.status}</li>} />
+      <List id="verification-requests" title="Reception and verification requests" rows={d.verification_requests} empty="None sent. Rule-based selective verification arrives in Step 08."
+        render={(r) => <li key={r.request_id} className="py-2 text-sa-label">{r.hospital_id} · {r.origin === "DISPATCHER" ? "Manual reception request" : `${r.output} (${r.rule_id})`} · {r.status} · {when(r.created_at)}</li>} />
       <List id="decision-history" title="Decision history" rows={d.decisions} empty="No destination decisions. Only an authorised human decision can set one (Step 09)."
         render={(x) => <li key={x.decision_id} className="py-2 text-sa-label">{x.from_hospital_id || "—"} → {x.to_hospital_id} · {x.authorised_by.role} · {when(x.created_at)}</li>} />
       <List id="change-history" title="Change history (audit)" rows={d.changes} empty="No changes recorded."
@@ -168,6 +168,7 @@ export default function IncidentDetail() {
         <p className="text-sa-label font-medium">Current authorised destination</p>
         <p className="mt-1 text-sa-body">{inc.current_destination_id || "None recorded. The ambulance proceeds under the existing protocol."}</p>
         <Link to={`/console?incident=${inc.incident_id}`} className="mt-2 inline-block text-sa-label underline underline-offset-4" data-testid="back-to-console">View candidates in console</Link>
+        <Link to={`/ambulance/${inc.ambulance_id}`} className="ml-4 mt-2 inline-block text-sa-label underline underline-offset-4" data-testid="open-ambulance-view">Ambulance view ({inc.ambulance_id})</Link>
       </div>
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Observations incident={inc} canEdit={canEdit} />

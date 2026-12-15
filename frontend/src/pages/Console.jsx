@@ -11,7 +11,8 @@ import { SectionHeader } from "../components/SectionHeader";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { LoadingState, EmptyState, ErrorState } from "../components/StateViews";
 import { useLiveUpdates, LiveIndicator } from "../hooks/useLiveUpdates";
-import { capabilityLabel } from "../constants/saarthi";
+import { capabilityLabel, EVENT_TEXT } from "../constants/saarthi";
+import { usePortalAction } from "../hooks/usePortalAction";
 
 const Panel = ({ query, empty, children }) => {
   if (query.isLoading) return <LoadingState />;
@@ -61,6 +62,10 @@ const RouteCard = ({ incident, candidates }) => {
 
 const IncidentPanels = ({ incident }) => {
   const api = useApi();
+  const me = useMe();
+  const { run, busy } = usePortalAction();
+  const sendRequest = (hospital_id) => run("REQ", `/incidents/${incident.incident_id}/reception-requests`, { hospital_id },
+    `Reception request sent to ${hospital_id}. The ambulance does not wait for a reply.`);
   const cand = useQuery({ queryKey: ["candidates", incident.incident_id], queryFn: () => api("get", `/incidents/${incident.incident_id}/candidates`) });
   const list = cand.data?.candidates || [];
   return (
@@ -84,7 +89,8 @@ const IncidentPanels = ({ incident }) => {
             </div>
           ) : (
             <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2" data-testid="candidate-list">
-              {list.map((c) => <CandidateCard key={c.hospital_id} candidate={c} required={cand.data.requirements} />)}
+              {list.map((c) => <CandidateCard key={c.hospital_id} candidate={c} required={cand.data.requirements}
+                onRequest={me?.role === "DISPATCHER" ? sendRequest : undefined} requesting={!!busy} />)}
             </ul>
           )}
         </section>
@@ -103,8 +109,8 @@ const AlertsList = ({ summary }) => (
     <Panel query={summary} empty={!summary.data?.alerts.length && <EmptyState id="alerts-empty" title="No alerts" message="Revocations, restrictions and unanswered requests appear here." />}>
       <ul className="flex flex-col gap-2" data-testid="alerts-list">
         {summary.data?.alerts.map((a) => (
-          <li key={a.event_id} className="rounded-sa-small border border-sa-line p-3 text-sa-label">
-            <span className="font-semibold">{a.type}</span> · {a.hospital_id} · {a.incident_id}
+          <li key={a.event_id} className={`rounded-sa-small border p-3 text-sa-label ${a.type === "REVOKE" ? "border-sa-ink bg-sa-ink text-sa-white" : "border-sa-line"}`} data-testid={`alert-${a.type.toLowerCase()}-${a.incident_id}-${a.version}`}>
+            <span className="font-semibold">{EVENT_TEXT[a.type] || a.type}</span> · {a.hospital_id} · {a.incident_id}
           </li>
         ))}
       </ul>

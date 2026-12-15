@@ -10,14 +10,18 @@ import UsersAdmin from "./pages/UsersAdmin";
 import Console from "./pages/Console";
 import IncidentDetail from "./pages/IncidentDetail";
 import IncidentForm from "./pages/IncidentForm";
+import HospitalPortal from "./pages/HospitalPortal";
+import AmbulanceStatus from "./pages/AmbulanceStatus";
+import { useMe } from "./components/auth/AuthGate";
+import { homeFor } from "./components/navItems";
 
 const PENDING = [
-  { path: "/hospital", id: "hospital", title: "Hospital reception portal", subtitle: "Incoming reception requests for your hospital.", step: "06" },
-  { path: "/ambulance/:id", id: "ambulance", title: "Ambulance status", subtitle: "Approved destination, route and ETA. Read-only.", step: "06" },
   { path: "/inspector/:incidentId", id: "inspector", title: "Evidence inspector", subtitle: "Why each hospital carries its evidence label.", step: "07" },
   { path: "/evaluation", id: "evaluation", title: "Simulation and evaluation", subtitle: "Baselines B1–B5 against UERP 2.0, measured results only.", step: "10" },
   { path: "/outcomes", id: "outcomes", title: "Outcome reconciliation", subtitle: "Arrival, handover and mismatch records.", step: "10" },
 ];
+
+const Home = () => <Navigate to={homeFor(useMe()?.role)} replace />;
 
 function App() {
   return (
@@ -32,11 +36,13 @@ function App() {
           <Route path="/login" element={<Navigate to="/sign-in" replace />} />
           <Route element={<AuthGate />}>
             <Route element={<AppShell />}>
-              <Route path="/" element={<Navigate to="/console" replace />} />
+              <Route path="/" element={<Home />} />
               {PENDING.map((p) => (
                 <Route key={p.id} path={p.path} element={<ScreenPending {...p} />} />
               ))}
               <Route path="/console" element={<Console />} />
+              <Route path="/hospital" element={<HospitalPortal />} />
+              <Route path="/ambulance/:id" element={<AmbulanceStatus />} />
               <Route path="/incidents/new" element={<IncidentForm />} />
               <Route path="/incidents/:id" element={<IncidentDetail />} />
               <Route path="/admin/users" element={<UsersAdmin />} />

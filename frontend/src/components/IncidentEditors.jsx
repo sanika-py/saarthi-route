@@ -36,14 +36,14 @@ export const ObservationsEditor = ({ value, onChange }) => {
   );
 };
 
-export const CapabilityPicker = ({ value, onChange, disabled }) => (
-  <fieldset className="flex flex-wrap gap-2" data-testid="capability-picker" disabled={disabled}>
-    <legend className="mb-2 text-sa-label font-medium">Authorised capability requirements (empty = broad set)</legend>
+export const CapabilityPicker = ({ value, onChange, disabled, legend = "Authorised capability requirements (empty = broad set)", idPrefix = "cap" }) => (
+  <fieldset className="flex flex-wrap gap-2" data-testid={idPrefix === "cap" ? "capability-picker" : `${idPrefix}-picker`} disabled={disabled}>
+    <legend className="mb-2 text-sa-label font-medium">{legend}</legend>
     {CAPABILITIES.map(([k, label]) => {
       const on = value.includes(k);
       return (
         <label key={k} className={`inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-sa-small border px-3 text-sa-label ${on ? "border-sa-ink font-semibold" : "border-sa-line"}`}>
-          <input type="checkbox" checked={on} className="h-4 w-4 accent-[var(--color-ink)]" data-testid={`cap-${k}`}
+          <input type="checkbox" checked={on} className="h-4 w-4 accent-[var(--color-ink)]" data-testid={`${idPrefix}-${k}`}
             onChange={() => onChange(on ? value.filter((c) => c !== k) : [...value, k])} />
           {label}
         </label>

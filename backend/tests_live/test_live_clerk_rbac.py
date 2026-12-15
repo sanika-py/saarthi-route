@@ -252,7 +252,7 @@ def test_coordinator_requests_scoped(U, created):
     assert d["hospital_id"] == "H-01"
     assert d["requests"] and all(x["hospital_id"] == "H-01" for x in d["requests"])
     keys = {"request_id", "incident_id", "hospital_id", "mandatory", "status", "arrival_window",
-            "capability_requirements", "observation_statuses"}
+            "capability_requirements", "observation_statuses", "origin", "response_due_at", "response_version", "latest_response"}
     for x in d["requests"]:
         assert set(x) == keys, set(x)
         assert all(isinstance(v, str) for v in x["observation_statuses"].values())

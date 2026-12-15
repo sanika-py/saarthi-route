@@ -65,8 +65,8 @@ test("every nav link is tabbable with an accessible name", () => {
 });
 
 test("active route is marked aria-current", () => {
-  renderAt("/hospital");
+  renderAt("/evaluation");
   const current = container.querySelectorAll('[aria-current="page"]');
   expect(current.length).toBe(2);
-  current.forEach((a) => expect(a.getAttribute("href")).toBe("/hospital"));
+  current.forEach((a) => expect(a.getAttribute("href")).toBe("/evaluation"));
 });

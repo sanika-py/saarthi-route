@@ -22,3 +22,4 @@ class ProcessedEvent(BaseDocument):
     incident_id: Optional[str] = None
     hospital_id: Optional[str] = None
     outcome: str = "ACCEPTED"
+    ref: Optional[str] = None
