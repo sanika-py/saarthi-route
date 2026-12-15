@@ -54,6 +54,40 @@ Testing agent: `/app/test_reports/iteration_1.json` — frontend 100%, no bugs; 
 
 ## Simulated functionality
 
+### Step 04 — Backend foundation and API contracts
+Command: `cd backend && python -m pytest tests -q` → **47 passed, 0 failed** (unit 23 + api 24). API tests run in the separate `<DB_NAME>_pytest` database with a fake signed-in user per role.
+| Area | Tests | Result |
+|---|---|---|
+| Auth / roles | 401 + error format without sign-in; /api/me for all 6 roles; PENDING, coordinator, ambulance viewer get 403 on dispatcher routes; dispatcher 403 on audit/users/hospital requests | PASS |
+| Coordinator isolation | H-01 coordinator sees only H-01 requests with exactly the minimum fields (observation statuses only); posting for H-02 → 403; coordinator without hospital → 403 (was 500 before fix) | PASS |
+| Incidents | create INC-0009 with all UNKNOWN, completeness 0, no destination, audited; PATCH merges observations, version 1→2, completeness 17; stale version → 409 VERSION_CONFLICT | PASS |
+| Validation | empty scenario / bad ambulance id / DIAGNOSED status / unknown event type → 422 VALIDATION_ERROR | PASS |
+| Destination safety (SI-1) | PATCH with current_destination_id → 422 and destination unchanged; POST /api/decisions → 501 (dispatcher), 403 (coordinator); route scan: no mutating route except /api/decisions mentions current_destination_id; create/patch models lack the field | PASS |
+| Events | accepted → 200; same event_id → 200 duplicate; REVOKE v3 then ACK v2 → 409 STALE {event_version 2, latest_version 3} + EVENT_REJECTED_STALE audit; EVENT_ACCEPTED_ACK / _REVOKE audits; event_id reused for another hospital → 409 EVENT_ID_REUSED | PASS |
+| Roles admin | coordinator without hospital → 422; role change audited; demoting the only admin → 409; dispatcher cannot change roles (403) | PASS |
+| WebSocket | hello on connect; event.accepted delivered after POST /api/events; PENDING rejected; user demoted while connected is disconnected on the next push | PASS |
+
+Live checks against the preview URL with a real Clerk development token (dispatcher+clerk_test@example.com):
+| Request | Result |
+|---|---|
+| GET /api/me first time | 200 `role: PENDING`, email captured |
+| GET /api/incidents as PENDING | 403 FORBIDDEN |
+| GET /api/incidents without token | 401 UNAUTHENTICATED |
+| GET /api/incidents as DISPATCHER | 200, 8 incidents INC-0001..0008 |
+| GET /api/hospitals | 200, 12 hospitals, 3 non-participating |
+| GET /api/incidents/INC-0001 | 200 |
+| GET /api/incidents/INC-0001/evidence | 200 `{"computed": false, "evidence": []}` |
+| PATCH incident with current_destination_id | 422 extra_forbidden |
+| POST /api/decisions | 501 NOT_IMPLEMENTED |
+| GET /api/audit, /api/users, /api/hospital/requests as DISPATCHER | 403 |
+| POST /api/events invalid body | 422 |
+| wss://…/api/ws?token=… | hello received; "ping" → pong (WebSocket works through the ingress; no polling fallback needed) |
+OpenAPI route list (`/api/openapi.json`) matches API_CONTRACTS.md.
+
+Testing agent iteration_2 (`/app/test_reports/iteration_2.json`): live Clerk RBAC suite 18/19 and frontend 100%. The one failure (coordinator without hospital → 500) and 3 minor findings (event_id replay across hospitals, blocking Clerk calls, WebSocket role not re-checked) were fixed. Re-run of `backend/tests_live` after the fixes: **19/19 passed**. Jest 25/25. App database after testing: 12 hospitals, 8 incidents, 0 test events or requests left; 5 `+clerk_test` users kept for future testing.
+
+## Simulated functionality (data)
+
 ### Step 03 — Database, schemas, synthetic datasets
 Command: `cd backend && python -m pytest tests/unit -q` → **23 passed, 0 failed.**
 | Test file | What it checks | Result |

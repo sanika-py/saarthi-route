@@ -7,7 +7,7 @@ export const NAV_ITEMS = [
   { to: "/inspector/unselected", match: "/inspector", label: "Evidence inspector", short: "Evidence", icon: ScanSearch, id: "inspector" },
   { to: "/evaluation", label: "Evaluation", short: "Eval", icon: FlaskConical, id: "evaluation" },
   { to: "/outcomes", label: "Outcomes", short: "Outcomes", icon: ClipboardCheck, id: "outcomes" },
-  { to: "/admin/users", label: "Users and roles", short: "Users", icon: Users, id: "users", roles: ["ADMIN"], railOnly: true },
+  { to: "/admin/users", label: "Users and roles", short: "Users", icon: Users, id: "users", roles: ["ADMIN"] },
   { to: "/design", label: "Design system", short: "Design", icon: Palette, id: "design", devOnly: true },
 ];
 

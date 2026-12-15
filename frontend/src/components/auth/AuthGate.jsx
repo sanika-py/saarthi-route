@@ -1,10 +1,11 @@
 import { createContext, useContext } from "react";
 import { Navigate, Outlet } from "react-router-dom";
-import { Show, UserButton } from "@clerk/react";
+import { Show, useClerk } from "@clerk/react";
 import { useQuery } from "@tanstack/react-query";
 import { useApi, apiErrorMessage } from "../../api/client";
 import { LoadingState, ErrorState, EmptyState } from "../StateViews";
 import { DemoBanner } from "../DemoBanner";
+import { PrimaryButton } from "../PrimaryButton";
 
 const MeContext = createContext(null);
 export const useMe = () => useContext(MeContext);
@@ -18,16 +19,21 @@ const Centered = ({ children }) => (
   </div>
 );
 
-const AccessPending = ({ me }) => (
-  <Centered>
-    <EmptyState
-      id="access-pending"
-      title="Access pending"
-      message={`You are signed in as ${me.email || "this account"}. An administrator must assign your role (and hospital, for coordinators) before you can use SAARTHI.`}
-      action={<UserButton />}
-    />
-  </Centered>
-);
+const AccessPending = ({ me }) => {
+  const { signOut } = useClerk();
+  return (
+    <Centered>
+      <div className="rounded-sa-large border border-sa-line bg-sa-white p-2">
+        <EmptyState
+          id="access-pending"
+          title="Access pending"
+          message={`You are signed in as ${me.email || "this account"}. An administrator must assign your role (and hospital, for coordinators) before you can use SAARTHI.`}
+          action={<PrimaryButton onClick={() => signOut()} data-testid="pending-sign-out">Sign out</PrimaryButton>}
+        />
+      </div>
+    </Centered>
+  );
+};
 
 const MemberGate = () => {
   const api = useApi();

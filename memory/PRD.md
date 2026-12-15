@@ -14,6 +14,7 @@ Safety invariants SI-1..SI-10 (brain.md §4); evidence state machine; selective 
 - 2026-12-15 — Step 01: docs (brain, TASKS, DESIGN, ARCHITECTURE, API_CONTRACTS, TEST_REPORT, README), .env.example templates, GET /api/health, smoke page at `/`. DESIGN.md Part 1 = uploaded design.md verbatim. Step 01 approved.
 - 2026-12-15 — Step 02: design tokens, Lexend, app shell (demo banner, side rail, bottom nav), PrimaryButton, SectionHeader, MetricCard, StateViews, EvidenceBadge (7 states), /design gallery, empty-state routes. Jest 25/25, testing agent 100%.
 - 2026-12-15 — Step 03: Pydantic models for 12 collections, core/db.py indexes + append-only audit, idempotent seed (12 synthetic hospitals at OSM-verified Mumbai localities, 3 non-participating; 8 synthetic incidents), ground-truth isolation and no-national-ID tests (pytest 23/23). Sign-in decided: Emergent-managed Google, first admin sanikachougule18@gmail.com. REPORTED badge border.
+- 2026-12-15 — Step 04: Emergent-managed Google sign-in (Clerk), roles in DB (PENDING default, ADMIN via ADMIN_EMAIL), RBAC on all routes, incidents/hospitals/hospital-requests/evidence stub/audit/users APIs, idempotent version-gated POST /api/events, WebSocket /api/ws, decisions 501 stub, Users and roles admin page. pytest 47/47, live Clerk 19/19, frontend 100%.
 
 ## Prioritized backlog
 - P0: Step 02 design system/shell; Step 03 data; Step 04 backend + auth; Steps 05–08 console, portal, evidence, verification.

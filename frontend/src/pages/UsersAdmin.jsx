@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useApi, apiErrorMessage } from "../api/client";
+import { useMe } from "../components/auth/AuthGate";
 import { PageHeader } from "./ScreenPending";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { LoadingState, ErrorState, EmptyState } from "../components/StateViews";
@@ -47,10 +48,23 @@ const UserRow = ({ user, roles, hospitals, onSaved }) => {
 };
 
 export default function UsersAdmin() {
+  const me = useMe();
+  if (me?.role !== "ADMIN") {
+    return (
+      <section data-testid="screen-users">
+        <PageHeader id="users" title="Users and roles" />
+        <ErrorState id="users-forbidden" title="Administrators only" message="Your role does not permit managing users." />
+      </section>
+    );
+  }
+  return <UsersAdminBody />;
+}
+
+function UsersAdminBody() {
   const api = useApi();
   const qc = useQueryClient();
-  const users = useQuery({ queryKey: ["users"], queryFn: () => api("get", "/users") });
-  const hospitals = useQuery({ queryKey: ["hospitals"], queryFn: () => api("get", "/hospitals") });
+  const users = useQuery({ queryKey: ["users"], queryFn: () => api("get", "/users"), retry: false });
+  const hospitals = useQuery({ queryKey: ["hospitals"], queryFn: () => api("get", "/hospitals"), retry: false });
   let body;
   if (users.isLoading || hospitals.isLoading) body = <LoadingState label="Loading users" />;
   else if (users.error || hospitals.error) body = <ErrorState message={apiErrorMessage(users.error || hospitals.error)} />;

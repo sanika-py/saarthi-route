@@ -1,32 +1,37 @@
 # API_CONTRACTS.md — SAARTHI
 
-All routes are under `/api` (ingress rule). JSON only. Auth required on everything except `/api/health` and login.
-Error format: `{"error": {"code", "message", "details"}}`. Validation 422, version conflict 409, forbidden 403, not found / not yours 404.
-Roles: DISPATCHER, HOSPITAL_COORDINATOR, MEDICAL_CONTROL, AMBULANCE_VIEWER, ADMIN.
+All routes are under `/api` (ingress rule). JSON only. Auth: Clerk session token in `Authorization: Bearer <token>` (Emergent-managed Google sign-in) on everything except `/api/health` and `/api/clerk/config`. OpenAPI: `GET /api/openapi.json`, Swagger UI `/api/docs`.
+Error format: `{"error": {"code", "message", "details"}}`. Codes: 401 UNAUTHENTICATED, 403 FORBIDDEN, 404 NOT_FOUND, 409 CONFLICT / VERSION_CONFLICT / STALE / EVENT_ID_REUSED, 422 VALIDATION_ERROR, 501 NOT_IMPLEMENTED, 503 UNAVAILABLE.
+Roles (read from the database on every request): ADMIN, DISPATCHER, MEDICAL_CONTROL, HOSPITAL_COORDINATOR, AMBULANCE_VIEWER, PENDING (no access; default for new accounts).
 
 ## Implementation status
 | Method | Path | Role | Purpose | Status |
 |---|---|---|---|---|
 | GET | /api/health | public | Liveness + MongoDB ping | IMPLEMENTED (Step 01) |
-| POST | /api/auth/login | any | Login (method pending D-06) | PLANNED Step 04 |
-| GET / POST | /api/incidents | dispatcher | List, create | PLANNED Step 04/05 |
-| GET / PATCH | /api/incidents/{id} | dispatcher | Read, update observations and requirements | PLANNED Step 04/05 |
-| GET | /api/hospitals | dispatcher | Registry with participation flag | PLANNED Step 04 |
-| GET | /api/incidents/{id}/evidence | dispatcher, medical control | Evidence per candidate, computed fresh | PLANNED Step 07 |
-| GET | /api/incidents/{id}/verification | dispatcher | Ranked verification outputs with reasons | PLANNED Step 08 |
-| POST | /api/events | system, hospital | Idempotent versioned event ingest | PLANNED Step 04 |
-| GET | /api/hospital/requests | hospital coordinator | Own hospital only, minimum necessary data | PLANNED Step 06 |
+| GET | /api/clerk/config | public | Clerk publishable key (public) for the frontend | IMPLEMENTED (Step 04) |
+| GET | /api/me | any signed-in | Own user_id, email, role, hospital_id; first call creates the user as PENDING (ADMIN if email is in ADMIN_EMAIL and verified) | IMPLEMENTED (Step 04; replaces Build Book POST /api/auth/login) |
+| GET | /api/users | ADMIN | Users in this environment + role list | IMPLEMENTED (Step 04) |
+| PATCH | /api/users/{user_id}/role | ADMIN | Body `{role, hospital_id}`; coordinator needs a valid hospital_id (422); last admin cannot be demoted (409); audited | IMPLEMENTED (Step 04) |
+| GET | /api/incidents?status=ACTIVE | DISPATCHER, MEDICAL_CONTROL, ADMIN | List (status filter; empty = all) | IMPLEMENTED (Step 04) |
+| POST | /api/incidents | DISPATCHER | Create; server assigns INC-NNNN and SYN-PT-NNNN; observations default UNKNOWN; audited; 201 | IMPLEMENTED (Step 04) |
+| GET | /api/incidents/{id} | DISPATCHER, MEDICAL_CONTROL, ADMIN | Read | IMPLEMENTED (Step 04) |
+| PATCH | /api/incidents/{id} | DISPATCHER, MEDICAL_CONTROL | Body must include current `version` (else 409 VERSION_CONFLICT); scenario, priority, observations (merged), capability_requirements; `current_destination_id` rejected (422); audited | IMPLEMENTED (Step 04) |
+| GET | /api/hospitals | DISPATCHER, MEDICAL_CONTROL, ADMIN | Registry with participation flag and data_source | IMPLEMENTED (Step 04) |
+| GET | /api/incidents/{id}/evidence | DISPATCHER, MEDICAL_CONTROL | Stub: stored evidence only, `computed: false` | STUB (Step 04); engine Step 07 |
+| GET | /api/incidents/{id}/verification | DISPATCHER | Ranked verification outputs with reasons | PLANNED Step 08 |
+| POST | /api/events | DISPATCHER, HOSPITAL_COORDINATOR (own hospital, source PORTAL), ADMIN | Idempotent versioned event ingest (details below) | IMPLEMENTED (Step 04) |
+| GET | /api/hospital/requests | HOSPITAL_COORDINATOR | Own hospital only: request_id, incident_id, hospital_id, mandatory, status, arrival_window, capability_requirements, observation_statuses (statuses only, no values); coordinator without hospital → 403 | IMPLEMENTED (Step 04) |
 | POST | /api/acknowledgements | hospital coordinator | ACK, ACK with limitations, UNABLE_TO_CONFIRM | PLANNED Step 06 |
 | POST | /api/acknowledgements/{id}/revoke | hospital coordinator | Revocation | PLANNED Step 06 |
 | POST | /api/phone-verifications | dispatcher | Record a telephone verification | PLANNED Step 07 |
 | GET | /api/incidents/{id}/proposals | dispatcher | Pending reassessment proposals | PLANNED Step 09 |
-| POST | /api/decisions | dispatcher, medical control | Human-authorised destination decision | PLANNED Step 09 |
+| POST | /api/decisions | DISPATCHER, MEDICAL_CONTROL | The only route that will set a destination; returns 501 NOT_IMPLEMENTED until Step 09 | STUB (Step 04) |
 | GET | /api/routing/{incident_id} | dispatcher, ambulance viewer | Route and ETA for current destination | PLANNED Step 09 |
 | POST | /api/outcomes | dispatcher | Record outcome | PLANNED Step 10 |
 | POST | /api/simulation/run | admin, dispatcher | Run scenario set with seed | PLANNED Step 10 |
 | GET | /api/simulation/results | dispatcher | Stored metrics | PLANNED Step 10 |
-| GET | /api/audit | admin, medical control | Audit trail | PLANNED Step 04+ |
-| WS | /api/ws | authenticated | Push evidence, proposal and decision events (fallback: polling) | PLANNED Step 04 |
+| GET | /api/audit?limit=&entity= | ADMIN, MEDICAL_CONTROL | Audit trail, newest first (entity = prefix filter) | IMPLEMENTED (Step 04) |
+| WS | /api/ws?token=<clerk session token> | any non-PENDING | Messages `{type, data}`: hello, pong (reply to "ping"), incident.created, incident.updated, event.accepted. Coordinators only get their hospital's events. Role re-read on every push; demoted users are disconnected (close 4403); bad token close 4401 | IMPLEMENTED (Step 04); WebSocket works through the preview ingress, so no polling fallback was needed |
 
 Note: the WebSocket path is placed under `/api` so the ingress routes it to the backend; the Build Book's `/ws` maps to `/api/ws`.
 
@@ -39,13 +44,17 @@ Response 200:
 ```
 `status` is `DEGRADED` and `database` is `UNREACHABLE` if the MongoDB ping fails (still HTTP 200, so the page can display it).
 
-## Event envelope (planned, Step 04)
+## Event envelope (POST /api/events, implemented Step 04)
 ```json
 {"event_id": "uuid", "incident_id": "INC-0007", "hospital_id": "H-01", "version": 3,
  "type": "ACK | ACK_LIMITED | UNABLE_TO_CONFIRM | REVOKE | RESTRICTION | REPORT | NO_RESPONSE | PHONE_RECORDED",
  "source": "PORTAL | PHONE_RECORDED | SYNTHETIC_FEED", "payload": {}, "reported_at": "ISO-8601"}
 ```
-Rules: duplicate `event_id` → no-op (200, `duplicate: true`); lower `version` → 409 STALE and audit-logged; after REVOKE at version v only an ACK with version > v restores it.
+Rules (implemented and tested): order of checks is role/scope → duplicate → version gate.
+- Scope: coordinators may only send for their own hospital with source PORTAL (403); unknown incident/hospital → 422; invalid body → 422.
+- Duplicate `event_id` for the same incident+hospital → 200 `{"duplicate": true, "original_outcome": "ACCEPTED"|"STALE"}`, nothing written. The same `event_id` reused for a different incident or hospital → 409 `EVENT_ID_REUSED`.
+- `version` ≤ latest accepted version for that incident+hospital → 409 `STALE`, `details: {event_version, latest_version}`, audit `EVENT_REJECTED_STALE`. A newer version after a REVOKE is accepted as an event; whether it restores an acknowledgement is decided by the Evidence Engine in Step 07.
+- Accepted → 200 `{"accepted": true, "event_id", "version"}`, stored in `incident_events`, audit `EVENT_ACCEPTED_<type>`, pushed on the WebSocket as `event.accepted`. Events never change a destination.
 
 ## Collections (Build Book 9.1)
 | Collection | Key fields |
@@ -61,6 +70,7 @@ Rules: duplicate `event_id` → no-op (200, `duplicate: true`); lower `version` 
 | restrictions | hospital_id, scope, reported_at, version, active |
 | outcomes | incident_id, arrival_at, handover_at, reception_as_expected, capability_mismatch, destination_changed, further_transfer, mismatch_reason, outcome_source |
 | audit_events | event_id, actor, action, entity, before, after, created_at (append-only) |
-| processed_events | event_id (unique) |
+| processed_events | event_id (unique), incident_id, hospital_id, outcome (ACCEPTED/STALE) |
+| incident_events | accepted event log: event_id, incident_id, hospital_id, version (unique per incident+hospital), type, source, payload, reported_at, actor, received_at (added Step 04, see brain.md D-19) |
 | sim_ground_truth | simulator-only; never read by uerp/ or services/ |
 Every document also has `_id`, `created_at`, `version`.

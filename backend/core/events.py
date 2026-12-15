@@ -47,7 +47,7 @@ class EventIn(BaseModel):
 
 async def _check_scope(body: EventIn, member: dict) -> None:
     if member["role"] == Role.HOSPITAL_COORDINATOR.value:
-        if member.get("hospital_id") != body.hospital_id:
+        if not member.get("hospital_id") or member.get("hospital_id") != body.hospital_id:
             raise api_error(403, "Coordinators may only send events for their own hospital")
         if body.source != EventSource.PORTAL.value:
             raise api_error(403, "Coordinator events must come from the portal")
@@ -61,10 +61,12 @@ async def _check_scope(body: EventIn, member: dict) -> None:
 async def ingest_event(body: EventIn,
                        member: dict = Depends(require_role(Role.DISPATCHER, Role.HOSPITAL_COORDINATOR, Role.ADMIN))):
     """Idempotent (event_id) and version-gated per (incident, hospital). Evidence only: never touches a destination."""
+    await _check_scope(body, member)
     seen = await db.processed_events.find_one({"event_id": body.event_id})
     if seen:
+        if (seen.get("incident_id"), seen.get("hospital_id")) != (body.incident_id, body.hospital_id):
+            raise api_error(409, "event_id was already used for a different incident or hospital", "EVENT_ID_REUSED")
         return {"duplicate": True, "event_id": body.event_id, "original_outcome": seen.get("outcome")}
-    await _check_scope(body, member)
     key = {"incident_id": body.incident_id, "hospital_id": body.hospital_id}
     latest = await db.incident_events.find_one(key, sort=[("version", -1)], projection={"version": 1})
     latest_version = latest["version"] if latest else 0
@@ -72,7 +74,7 @@ async def ingest_event(body: EventIn,
     if body.version <= latest_version:
         return await _reject_stale(body, actor, latest_version)
     try:
-        await db.processed_events.insert_one(ProcessedEvent(event_id=body.event_id).to_mongo())
+        await db.processed_events.insert_one(ProcessedEvent(event_id=body.event_id, incident_id=body.incident_id, hospital_id=body.hospital_id).to_mongo())
     except DuplicateKeyError:
         return {"duplicate": True, "event_id": body.event_id, "original_outcome": "ACCEPTED"}
     record = {**body.model_dump(), "actor": actor, "received_at": now_utc(), "created_at": now_utc()}
@@ -91,7 +93,8 @@ async def ingest_event(body: EventIn,
 async def _reject_stale(body: EventIn, actor: str, latest_version: int, record_processed: bool = True):
     if record_processed:
         try:
-            await db.processed_events.insert_one(ProcessedEvent(event_id=body.event_id, outcome="STALE").to_mongo())
+            await db.processed_events.insert_one(ProcessedEvent(event_id=body.event_id, incident_id=body.incident_id,
+                                                                hospital_id=body.hospital_id, outcome="STALE").to_mongo())
         except DuplicateKeyError:
             pass
     await audit(AuditEvent(actor=actor, action="EVENT_REJECTED_STALE", entity=f"events/{body.incident_id}/{body.hospital_id}",

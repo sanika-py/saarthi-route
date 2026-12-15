@@ -1,18 +1,19 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { NAV_ITEMS, isNavActive } from "./navItems";
-
-const MOBILE_ITEMS = NAV_ITEMS.filter((item) => !item.devOnly && !item.railOnly);
+import { navFor, isNavActive } from "./navItems";
+import { useMe } from "./auth/AuthGate";
 
 export const BottomNav = () => {
   const { pathname } = useLocation();
+  const me = useMe();
+  const items = navFor(me?.role).filter((item) => !item.devOnly);
   return (
     <nav
       aria-label="Primary"
       data-testid="bottom-nav"
       className="shrink-0 border-t border-sa-line bg-sa-white pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
-      <ul className="grid grid-cols-6">
-        {MOBILE_ITEMS.map((item) => {
+      <ul className="grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+        {items.map((item) => {
           const active = isNavActive(item, pathname);
           const Icon = item.icon;
           return (

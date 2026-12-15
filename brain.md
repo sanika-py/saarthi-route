@@ -126,7 +126,7 @@ Indexes (`core/db.py`, created on startup and by seed): unique users.user_id, ho
 Seeded (app database): hospitals 12, incidents 8, users 0, audit_events 20 (one SEED_INSERT per inserted record). The scaffold's empty `status_checks` collection still exists (unused, not dropped).
 
 ## 9. API contracts
-See API_CONTRACTS.md. Implemented so far: `GET /api/health` only.
+See API_CONTRACTS.md (matches `/api/openapi.json`). Implemented in Step 04: health, clerk/config, me, users, users/{id}/role, incidents (list/create/read/patch), hospitals, hospital/requests, incidents/{id}/evidence (stub), audit, events, decisions (501 stub), WebSocket /api/ws.
 
 ## 10. Environment variable names only
 Backend: MONGO_URL, DB_NAME, JWT_SECRET (now unused — sign-in is Emergent-managed, see D-06), ROUTING_MODE, OSRM_URL, DEMO_MODE, CORS_ORIGINS (scaffold), ADMIN_EMAIL (added in Step 04; first administrator).
@@ -140,7 +140,7 @@ Templates: `backend/.env.example`, `frontend/.env.example` (names only).
 | Hospital registry `seed/hospitals.json` (12) | Names SYNTHETIC ("Synthetic Hospital A–L"); declared capabilities and participation SYNTHETIC; locations PUBLIC — each is the OpenStreetMap Nominatim point for a Mumbai locality (OSM node/way id in `location_reference`), not the location of any real hospital. No real hospital, no partnership. |
 | Participation | SYNTHETIC: H-05 Chembur, H-07 Colaba, H-11 Borivali non-participating; other 9 participating |
 | Incidents `seed/scenarios.json` (8) | SYNTHETIC: patient refs SYN-PT-0001..0008, no names or identifiers; observations synthetic. Locations: INC-0001–0003 PUBLIC OSM locality points (Goregaon, Kurla, Worli); INC-0004–0008 SYNTHETIC coordinates |
-| Users | None seeded. Real accounts created on first Google sign-in (Step 04) |
+| Users | Real accounts via Google sign-in. Preview also holds 5 test accounts (`+clerk_test@example.com`, listed in memory/test_credentials.md), including one test ADMIN |
 | Hospital readiness, capability availability, acks, restrictions | Simulated (none seeded yet) |
 | Hospital acknowledgement portal | Functional simulation (real accounts, synthetic hospitals) |
 | Telephone verification | Structured dispatcher entry (no real telephony) |
@@ -165,20 +165,28 @@ Templates: `backend/.env.example`, `frontend/.env.example` (names only).
 - D-15 Capability vocabulary (models/base.py): EMERGENCY_GENERAL, TRAUMA_CENTRE, CATH_LAB, STROKE_UNIT, CT_SCAN, NEUROSURGERY, ICU, BURNS_UNIT, PAEDIATRIC_EMERGENCY, OBSTETRIC_EMERGENCY, REPLANTATION_SURGERY (declared by no hospital, used for the no-suitable-destination scenario).
 - D-16 Seed is insert-only (`$setOnInsert` by business key): rerunning never changes or duplicates records; editing a seed file does not update existing records. Seed writes an audit event only when it inserts.
 - D-17 `server.py` now uses `core/db.py`; the scaffold's sample `/api/status` routes were removed.
-- D-18 Unit tests that touch MongoDB use a separate database `<DB_NAME>_unit_test_seed` (guarded) and drop only that database. design.md received (upload "design (1).md") and inserted verbatim as DESIGN.md Part 1 between BEGIN/END markers; byte-identical to the upload (SHA-256 860fd186…d6e1). All Addendum 10.1 hex values match the original. Original gives radius-card 18–22px and radius-large 26–30px as suggestions; the Addendum fixes them at 20px and 28px (within range).
+- D-18 Unit tests that touch MongoDB use a separate database `<DB_NAME>_unit_test_seed` (guarded) and drop only that database.
+- D-19 Step 04 structure: `clerk_auth.py` (Emergent-managed Clerk, copied as provided) replaces the Build Book's `core/security.py` (no JWT minting or password hashing in the app). `core/rbac.py` (roles from the database on every request, first sign-in creates the user as PENDING or ADMIN via ADMIN_EMAIL), `core/errors.py` (error format), `core/events.py` (POST /api/events), `core/realtime.py` (WebSocket hub), `services/audit_service.py`, `routes/{auth,incidents,hospitals,records,ws}.py` (`records.py` groups evidence stub, audit and the decisions stub). New collection `incident_events` (accepted event log with a unique incident+hospital+version index) because the Evidence collection is written only by the Step 07 engine.
+- D-20 POST /api/auth/login is not built: sign-in happens in Clerk's own screens; GET /api/me is the server-side identity check.
+- D-21 WebSocket path is `/api/ws?token=` (ingress only forwards /api). It works through the preview ingress (verified), so no polling fallback. Single backend worker, so the in-process hub is enough for the demo.
+- D-22 Every pytest run uses `<DB_NAME>_pytest` (set in tests/conftest.py before any import); API tests replace Clerk with a fake-user override. The testing agent's `backend/tests_live/` suite uses real Clerk dev tokens against the preview URL.
+- D-23 Audit entries written by tests on the app database (test users' sign-ins, role changes, events) stay in `audit_events`, because the audit store is append-only by design. design.md received (upload "design (1).md") and inserted verbatim as DESIGN.md Part 1 between BEGIN/END markers; byte-identical to the upload (SHA-256 860fd186…d6e1). All Addendum 10.1 hex values match the original. Original gives radius-card 18–22px and radius-large 26–30px as suggestions; the Addendum fixes them at 20px and 28px (within range).
 
 ## 13. Task statuses (mirror of TASKS.md)
 | Step | Task | Status |
 |---|---|---|
 | 01 | Project setup, documentation, architecture | VERIFIED (approved by user) |
 | 02 | Design system and application shell | VERIFIED (approved by user) |
-| 03 | Database, schemas, synthetic datasets | IN PROGRESS (all acceptance checks passed; awaiting user approval) |
-| 04–12 | — | NOT STARTED |
+| 03 | Database, schemas, synthetic datasets | VERIFIED (approved by user) |
+| 04 | Backend foundation and API contracts | IN PROGRESS (all acceptance checks passed; awaiting user approval) |
+| 05–12 | — | NOT STARTED |
 
 ## 14. Files created and modified
 Step 01 created: brain.md, TASKS.md, DESIGN.md, ARCHITECTURE.md, API_CONTRACTS.md, TEST_REPORT.md, backend/.env.example, frontend/.env.example.
 Step 02 created: frontend/src/styles/tokens.css, styles/base.css, components/{DemoBanner,AppShell,SideRail,BottomNav,PrimaryButton,SectionHeader,MetricCard,StateViews,EvidenceBadge}.jsx, components/navItems.js, pages/{DesignGallery,ScreenPending,Login}.jsx, src/setupTests.js, src/tests/{EvidenceBadge,contrast,AppShell}.test.js.
 Step 02 modified: frontend/src/App.js (router), src/index.js (font + token imports), src/index.css (removed scaffold body font), tailwind.config.js (sa-* tokens), public/index.html (title, removed Inter CDN), package.json (@fontsource/lexend, jest moduleNameMapper).
+Step 04 created: backend/clerk_auth.py, core/{rbac,errors,events,realtime}.py, services/{__init__,audit_service}.py, routes/{__init__,auth,incidents,hospitals,records,ws}.py, tests/api/{__init__,conftest,test_api}.py; frontend/src/components/auth/{ClerkAuthProvider,AuthGate}.jsx, src/api/client.js, src/pages/UsersAdmin.jsx; /app/auth_testing.md. Testing agent added backend/tests_live/test_live_clerk_rbac.py.
+Step 04 modified: backend/server.py (routers, error handlers, OpenAPI under /api), core/db.py (incident_events index), models/audit.py (ProcessedEvent incident/hospital/outcome), tests/conftest.py (separate _pytest DB), tests/unit/test_seed_and_indexes.py; frontend App.js (Clerk provider, /sign-in, /sign-up, auth gate, /admin/users), pages/Login.jsx (Clerk SignIn/SignUp), components/{SideRail,BottomNav,navItems}, tests/AppShell.test.js, package.json (@clerk/react 6.17.0); backend/.env.example (ADMIN_EMAIL); memory/test_credentials.md.
 Step 03 created: backend/core/{__init__,db}.py, backend/models/{__init__,base,user,hospital,incident,evidence,acknowledgement,verification,decision,restriction,outcome,audit}.py, backend/seed/{__init__.py,hospitals.json,scenarios.json,seed.py}, backend/simulation/{__init__,ground_truth}.py, backend/tests/{__init__,conftest}.py, backend/tests/unit/{__init__,test_models,test_data_rules,test_seed_and_indexes}.py.
 Step 03 modified: backend/server.py (uses core/db; scaffold /api/status removed), frontend/src/components/EvidenceBadge.jsx (REPORTED border).
 Step 01 follow-up modified: DESIGN.md (Part 1 filled with original design.md verbatim).
@@ -188,9 +196,11 @@ Step 01 modified: README.md (rewritten), .gitignore (env template rules), backen
 See TEST_REPORT.md. Step 01: `GET /api/health` → HTTP 200 `{"status":"OK","database":"OK",...}` on localhost:8001 and on the external preview URL; preview page `/` rendered the response (Playwright screenshot).
 Step 02: Jest 25/25 passed (EvidenceBadge 11, contrast 1, AppShell 13). Testing agent iteration_1: frontend 100% (banner on 9 routes, rail/bottom-nav breakpoints, no horizontal scroll at 375/320, Tab order + focus ring, Lexend computed, zero console errors).
 Step 03: pytest backend/tests/unit 23/23 passed; seed run twice (12/8 inserted, then 0/0 inserted, counts unchanged); Jest 25/25 after badge change.
+Step 04: pytest backend/tests 47/47 (unit 23 + api 24); testing agent iteration_2: live Clerk suite 18/19 then 19/19 after fixes, frontend 100%; curl transcript with a real Clerk token (TEST_REPORT.md); Jest 25/25.
 
 ## 16. Verified screens
 - `/design` greyscale badge gallery after the REPORTED border change (Step 03).
+- `/sign-in` (Clerk, Continue with Google) at 1920 and 375; signed-out `/console` redirects to `/sign-in`; signed-in shell with email/role; Access pending screen; `/admin/users` (testing agent, Step 04).
 - `/design` at 1920×800 and 375×800 (normal and greyscale); `/hospital` at 375; `/ambulance/unassigned` at 1920. All show banner; no horizontal scroll.
 
 ## 17. Known bugs
@@ -198,12 +208,13 @@ No functional bugs. Open observations:
 - Resolved in Step 03: REPORTED vs EXPIRED in greyscale (REPORTED now bordered). REPORTED (grey border) and ACKNOWLEDGED (ink border) both have a light fill with a solid border in greyscale; they differ by border darkness, glyph and text.
 - Phone layout has no SAARTHI wordmark (brand is in the desktop rail only). Demo banner wraps to 3 lines at 375/320px.
 - `/design` is reachable on phones only by URL (by design).
+- Step 04: all testing-agent findings fixed (coordinator without hospital 500 → 403; event_id replay across hospitals → 409; Clerk lookups moved off the event loop; WebSocket re-checks role on every push; /admin/users guarded on the client and reachable from the phone bottom bar; Access pending card visible with a Sign out button). Remaining notes: FastAPI `on_event` deprecation warning (harmless); the preview sign-in card shows Clerk's "Development mode" footer (production uses live keys).
 
 ## 18. Deployment status
 Preview running at the platform preview URL (in `frontend/.env` REACT_APP_BACKEND_URL). Not deployed to production. Production deploy is a user-initiated action on Emergent and consumes credits; not attempted in Step 01.
 
 ## 19. Exact next action
-Wait for user approval of Step 03. Next: Step 04 — Backend foundation and API contracts, with Emergent-managed Google sign-in, roles read from the database, ADMIN_EMAIL set to the first administrator.
+Wait for user approval of Step 04. The first administrator (sanikachougule18@gmail.com) becomes ADMIN on first Google sign-in in the preview. Next: Step 05 — Dispatcher console and incident management.
 
 ## 20. Decision history (date-free)
 | Decision | Reason | Approved by |
@@ -218,3 +229,4 @@ Wait for user approval of Step 03. Next: Step 04 — Backend foundation and API 
 | Step 02 approved | Acceptance criteria met | User |
 | Emergent-managed Google sign-in; first admin sanikachougule18@gmail.com | Replaces Build Book demo-password accounts | User |
 | REPORTED badge gets a thin border | Greyscale distinction from EXPIRED | User |
+| Step 03 approved | Acceptance criteria met | User |

@@ -4,6 +4,7 @@ import requests
 from fastapi import Depends, HTTPException
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
+from starlette.concurrency import run_in_threadpool
 
 from clerk_auth import require_user
 from core.db import db
@@ -40,7 +41,7 @@ async def current_member(user: dict = Depends(require_user)) -> dict:
     uid = user["user_id"]
     member = await db.users.find_one({"user_id": uid}, {"_id": 0})
     if member is None or not member.get("role"):
-        email, is_admin = _clerk_identity(uid)
+        email, is_admin = await run_in_threadpool(_clerk_identity, uid)
         role = Role.ADMIN.value if is_admin else DEFAULT_ROLE
         await db.users.update_one({"user_id": uid, "role": {"$in": [None, ""]}}, {"$set": {"role": role, "email": email}})
         try:

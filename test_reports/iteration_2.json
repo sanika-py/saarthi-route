@@ -1,0 +1,41 @@
+{
+  "summary": "Step 04 backend foundation tested end-to-end with REAL Clerk dev session tokens (5 +clerk_test users) against the preview URL, plus Playwright UI with Clerk sign-in tickets. 18/19 live backend tests pass: 401 error format, first sign-in -> PENDING with email captured, PENDING 403, DISPATCHER incident CRUD + version conflict + current_destination_id 422, hospitals (12, non-participating H-05/H-07/H-11), evidence stub, 403s on audit/users/hospital-requests, decisions 501/403, admin user list + role PATCH (422 without/invalid hospital, 404 unknown user, 409 only-admin), demoted user denied next call, unknown role -> PENDING, env=other doc hidden/404/not counted, coordinator H-01-only requests with exact minimum field set, coordinator H-02 event 403, events accepted/duplicate/STALE(409 with details)/422, audit EVENT_ACCEPTED_*/EVENT_REJECTED_STALE/INCIDENT_CREATED, WebSocket hello + event.accepted, PENDING/invalid/empty token closed, coordinator WS only gets own hospital events. UI: signed-out /console -> /sign-in, Clerk SignIn with Continue with Google, demo banner, 375px no overflow; DISPATCHER shell shows email/role, no Users link; PENDING sees Access pending; ADMIN sees Users and roles link, role/hospital selects, save persists after reload, 422 shown as toast; user menu Manage account/Sign out readable; sign-out returns to /sign-in.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/hospital/requests (and POST /api/events scope)", "issue": "A users doc with role HOSPITAL_COORDINATOR but no hospital_id (possible via direct DB edit / legacy data) -> 500 KeyError: 'hospital_id' at routes/hospitals.py:19 (member['hospital_id']). Should return 403/409 'coordinator has no hospital assigned' (use member.get and api_error)."},
+      {"endpoint": "POST /api/events", "issue": "Idempotency lookup runs BEFORE _check_scope: a coordinator for H-01 replaying an event_id originally posted for H-02 gets 200 {duplicate:true, original_outcome:'ACCEPTED'} instead of 403 (small cross-hospital info leak / scope bypass of RBAC). Run _check_scope first, or compare stored hospital_id."},
+      {"endpoint": "core/rbac.py current_member, clerk_auth.verify_session_token", "issue": "Synchronous requests/PyJWKClient calls inside async dependencies block the event loop (first sign-in Clerk lookup, JWKS refetch). Wrap in run_in_threadpool."},
+      {"endpoint": "WebSocket /api/ws", "issue": "Role is captured once at connect; a user demoted to PENDING (or coordinator moved to another hospital) keeps receiving broadcasts until reconnect. Also ws member lookup ignores env."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "UsersAdmin as non-admin", "issue": "Direct visit to /admin/users as DISPATCHER shows 'Loading users…' for ~7s (react-query retries the 403 three times) before 'Your role does not permit this action'. Add a client-side role guard / retry:false on 403.", "selector": "[data-testid=screen-users]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Mobile (390px) admin", "issues": ["Users and roles link is railOnly, so on mobile bottom nav an ADMIN has no way to reach /admin/users"]},
+      {"screen": "Access pending", "issues": ["EmptyState card has nearly the same background as the page backdrop (barely visible border); sign-out is only a bare avatar with no label/hint"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests_live/test_live_clerk_rbac.py", "/app/test_reports/pytest/live_clerk_rbac.xml"],
+  "action_items": [
+    "Guard missing hospital_id for HOSPITAL_COORDINATOR in /api/hospital/requests (and events scope) - return 403/409 instead of 500",
+    "In POST /api/events run scope check before the duplicate lookup (or check stored hospital matches)",
+    "Optional: offload sync Clerk HTTP calls to threadpool; re-check role on WS broadcast; add Users entry to mobile nav for ADMIN; frontend role guard for /admin/users"
+  ],
+  "critical_code_review_comments": [
+    "routes/hospitals.py:19 member['hospital_id'] KeyError -> 500 (reproduced)",
+    "core/events.py:64 dedup before scope check leaks original outcome across hospitals (reproduced)",
+    "core/rbac.py _clerk_identity uses blocking requests.get in async path",
+    "routes/hospitals.py r['mandatory'] KeyError if a verification_request lacks the field"
+  ],
+  "updated_files": ["/app/backend/tests_live/test_live_clerk_rbac.py", "/app/memory/test_credentials.md"],
+  "success_rate": {"backend": "95% (18/19)", "frontend": "100%"},
+  "test_credentials": "See /app/memory/test_credentials.md: admin/coordinator(H-01)/pending/demote/dispatcher +clerk_test@example.com, created via Clerk Backend API; kept.",
+  "seed_data_creation": "Created and deleted: test incidents (INC-0009/INC-0010), TEST_REQ_* verification_requests, TEST_* incident_events/processed_events, one env=other users doc. Audit events from tests remain (append-only). Seed data unchanged.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `cd /app/backend && python -m pytest tests_live -n 0` (separate dir so tests/conftest.py's _pytest DB override doesn't apply). Sign-in tickets are single-use: generate a fresh one per browser session. test_coordinator_with_missing_hospital_id_no_500 is expected to fail until fixed."
+}

@@ -1,8 +1,9 @@
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
+from starlette.concurrency import run_in_threadpool
 
 import clerk_auth
 from core.db import db
-from core.rbac import effective_role
+from core.rbac import IN_ENV, effective_role
 from core.realtime import hub
 
 router = APIRouter(prefix="/api")
@@ -10,10 +11,10 @@ router = APIRouter(prefix="/api")
 
 async def member_from_token(token: str) -> dict | None:
     try:
-        claims = clerk_auth.verify_session_token(token)
+        claims = await run_in_threadpool(clerk_auth.verify_session_token, token)
     except HTTPException:
         return None
-    member = await db.users.find_one({"user_id": claims["sub"]}, {"_id": 0})
+    member = await db.users.find_one({"user_id": claims["sub"], **IN_ENV}, {"_id": 0})
     if not member or effective_role(member.get("role")) == "PENDING":
         return None
     return {**member, "role": effective_role(member.get("role"))}

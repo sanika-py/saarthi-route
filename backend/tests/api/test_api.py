@@ -1,3 +1,5 @@
+"""Step 04 API tests: RBAC, idempotency, version gate, audit, destination safety, realtime."""
+
 import inspect
 import uuid
 from datetime import datetime, timezone
@@ -151,3 +153,44 @@ def test_websocket_rejects_pending(client, ws_tokens):
     with pytest.raises(WebSocketDisconnect):
         with client.websocket_connect("/api/ws?token=u_pending") as ws:
             ws.receive_json()
+
+
+def _set_user(client, uid, **fields):
+    from core.db import db
+
+    async def go():
+        await db.users.update_one({"user_id": uid}, {"$set": fields})
+    client.portal.call(go)
+
+
+def test_coordinator_without_hospital_is_403_not_500(client):
+    _set_user(client, "u_coord2", hospital_id=None)
+    try:
+        r = client.get("/api/hospital/requests", headers=as_user("u_coord2"))
+        assert r.status_code == 403
+        assert client.post("/api/events", json=event(1, hospital_id="H-02", incident_id="INC-0004"), headers=as_user("u_coord2")).status_code == 403
+    finally:
+        _set_user(client, "u_coord2", hospital_id="H-02")
+
+
+def test_event_id_replay_across_hospitals_rejected(client):
+    e = event(1, incident_id="INC-0007", hospital_id="H-02")
+    assert client.post("/api/events", json=e, headers=as_user("u_coord2")).status_code == 200
+    replay = {**e, "hospital_id": "H-01"}
+    r = client.post("/api/events", json=replay, headers=as_user("u_coord1"))
+    assert r.status_code == 409 and r.json()["error"]["code"] == "EVENT_ID_REUSED"
+    assert client.post("/api/events", json=e, headers=as_user("u_coord1")).status_code == 403
+
+
+def test_websocket_stops_after_demotion(client, ws_tokens):
+    with client.websocket_connect("/api/ws?token=u_medctl") as ws:
+        assert ws.receive_json()["type"] == "hello"
+        _set_user(client, "u_medctl", role="PENDING")
+        try:
+            client.post("/api/events", json=event(1, incident_id="INC-0008", type="REPORT", source="SYNTHETIC_FEED"), headers=as_user("u_dispatch"))
+            from starlette.websockets import WebSocketDisconnect
+            with pytest.raises(WebSocketDisconnect):
+                ws.receive_json()
+        finally:
+            _set_user(client, "u_medctl", role="MEDICAL_CONTROL")
+

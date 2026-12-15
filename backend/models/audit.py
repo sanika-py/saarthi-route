@@ -19,4 +19,6 @@ class AuditEvent(BaseDocument):
 
 class ProcessedEvent(BaseDocument):
     event_id: str = Field(min_length=1)
+    incident_id: Optional[str] = None
+    hospital_id: Optional[str] = None
     outcome: str = "ACCEPTED"

@@ -56,7 +56,7 @@ test("skip link is the first focusable element", () => {
 test("every nav link is tabbable with an accessible name", () => {
   renderAt("/console");
   const links = container.querySelectorAll("nav a");
-  expect(links.length).toBe(navFor(undefined).length + NAV_ITEMS.filter((i) => !i.devOnly && !i.railOnly).length);
+  expect(links.length).toBe(navFor(undefined).length + navFor(undefined).filter((i) => !i.devOnly).length);
   links.forEach((a) => {
     expect(a.getAttribute("tabindex")).not.toBe("-1");
     const name = a.getAttribute("aria-label") || a.textContent.trim();
