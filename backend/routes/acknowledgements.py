@@ -76,10 +76,12 @@ def _own_hospital(member: dict, hospital_id: str) -> str:
     return own
 
 
-async def _require_incident_and_hospital(incident_id: str, hospital_id: str) -> tuple[dict, dict]:
+async def _require_incident_and_hospital(incident_id: str, hospital_id: str, active: bool = False) -> tuple[dict, dict]:
     inc = await db.incidents.find_one({"incident_id": incident_id}, {"_id": 0})
     if inc is None:
         raise api_error(404, "Incident not found")
+    if active and inc["status"] != "ACTIVE":
+        raise api_error(409, "Incident is not active", "INCIDENT_NOT_ACTIVE")
     h = await db.hospitals.find_one({"hospital_id": hospital_id}, {"_id": 0})
     if h is None:
         raise api_error(422, "Unknown hospital_id", details={"hospital_id": hospital_id})
@@ -89,9 +91,7 @@ async def _require_incident_and_hospital(incident_id: str, hospital_id: str) -> 
 @router.post("/incidents/{incident_id}/reception-requests", status_code=201)
 async def create_reception_request(incident_id: str, body: ReceptionRequestIn, member: dict = Depends(require_role(Role.DISPATCHER))):
     """Manual dispatcher request (rule-based requests arrive with the Step 08 engine). Departure never waits for it (SI-2)."""
-    inc, h = await _require_incident_and_hospital(incident_id, body.hospital_id)
-    if inc["status"] != "ACTIVE":
-        raise api_error(409, "Incident is not active")
+    inc, h = await _require_incident_and_hospital(incident_id, body.hospital_id, active=True)
     if not h["participating"]:
         raise api_error(422, "This hospital is not on the portal; record a telephone verification instead", "NOT_PARTICIPATING")
     if await db.verification_requests.find_one({"incident_id": incident_id, "hospital_id": body.hospital_id, "status": {"$in": ack_service.OPEN}}):
@@ -116,7 +116,7 @@ async def create_reception_request(incident_id: str, body: ReceptionRequestIn, m
 @router.post("/acknowledgements")
 async def acknowledge(body: ResponseIn, member: dict = Depends(require_role(Role.HOSPITAL_COORDINATOR))):
     own = _own_hospital(member, body.hospital_id)
-    await _require_incident_and_hospital(body.incident_id, own)
+    await _require_incident_and_hospital(body.incident_id, own, active=True)
     if not await db.verification_requests.find_one({"incident_id": body.incident_id, "hospital_id": own}, {"_id": 1}):
         raise api_error(404, "No reception request exists for this incident at your hospital")
     actor = actor_of(member)
@@ -135,7 +135,7 @@ async def revoke_acknowledgement(ack_id: str, body: RevokeIn, member: dict = Dep
 async def phone_verification(body: ResponseIn, member: dict = Depends(require_role(Role.DISPATCHER))):
     if not body.responder_ref:
         raise api_error(422, "Record the hospital desk or role you spoke to", details={"field": "responder_ref"})
-    await _require_incident_and_hospital(body.incident_id, body.hospital_id)
+    await _require_incident_and_hospital(body.incident_id, body.hospital_id, active=True)
     return await ack_service.record_response(**body.model_dump(), source="PHONE_RECORDED", actor=actor_of(member),
                                              recorded_by=member["user_id"])
 

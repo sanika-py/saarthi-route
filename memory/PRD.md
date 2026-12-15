@@ -15,12 +15,13 @@ Safety invariants SI-1..SI-10 (brain.md §4); evidence state machine; selective 
 - 2026-12-15 — Step 02: design tokens, Lexend, app shell (demo banner, side rail, bottom nav), PrimaryButton, SectionHeader, MetricCard, StateViews, EvidenceBadge (7 states), /design gallery, empty-state routes. Jest 25/25, testing agent 100%.
 - 2026-12-15 — Step 03: Pydantic models for 12 collections, core/db.py indexes + append-only audit, idempotent seed (12 synthetic hospitals at OSM-verified Mumbai localities, 3 non-participating; 8 synthetic incidents), ground-truth isolation and no-national-ID tests (pytest 23/23). Sign-in decided: Emergent-managed Google, first admin sanikachougule18@gmail.com. REPORTED badge border.
 - 2026-12-15 — Step 04: Emergent-managed Google sign-in (Clerk), roles in DB (PENDING default, ADMIN via ADMIN_EMAIL), RBAC on all routes, incidents/hospitals/hospital-requests/evidence stub/audit/users APIs, idempotent version-gated POST /api/events, WebSocket /api/ws, decisions 501 stub, Users and roles admin page. pytest 47/47, live Clerk 19/19, frontend 100%.
-- 2026-12-15 — Step 05: dispatcher console (incident cards, OSM map, lavender destination card, mint stored-ETA card, candidate cards with policy filter and ABSTAIN R0, verification-queue placeholder, alerts, counters, live WebSocket refresh), incident detail (Unknown/Suspected/Assessed labels, observation and capability editors with audit, timeline), keyboard-operable create form. pytest 51/51, Jest 27/27, testing agent iteration_3 passed with 4 findings fixed.
+- 2026-12-15 — Step 05: dispatcher console (incident cards, OSM map, lavender destination card, mint stored-ETA card, candidate cards with policy filter and ABSTAIN R0, verification-queue placeholder, alerts, counters, live WebSocket refresh), incident detail (Unknown/Suspected/Assessed labels, observation and capability editors with audit, timeline), keyboard-operable create form. pytest 51/51, Jest 27/27, testing agent iteration_3 passed with 4 findings fixed. Approved.
+- 2026-12-15 — Step 06: mobile-first hospital reception portal (/hospital: own-hospital requests, arrival window, statuses only, Acknowledge / with limitations / Unable to confirm / Report exception / Revoke, disclaimer copy), ack_service (server-set versions and timestamps, stale rejection, idempotent event_id, supersede/revoke), phone verifications, versioned restrictions with affected-incident notices, NO_RESPONSE job, manual dispatcher reception request, read-only /ambulance/:id with Online/Reconnecting/Offline + CACHED, role-scoped navigation. pytest 63/63, Jest 31/31, testing agent iteration_4 passed; findings fixed.
 
 ## Prioritized backlog
-- P0: Step 02 design system/shell; Step 03 data; Step 04 backend + auth; Steps 05–08 console, portal, evidence, verification.
-- P1: Step 09 stability + routing; Step 10 outcomes + simulation.
+- P0: Steps 07–08 evidence engine and selective verification (incl. "Record phone verification" UI).
+- P1: Step 09 stability + routing (human-authorised decisions, OSRM); Step 10 outcomes + simulation; lifting/expiring service restrictions.
 - P2: Step 11 adversarial tests; Step 12 deployment.
 
 ## Next tasks
-Await user approval of Step 01; resolve auth method (D-06) and original design.md (D-07).
+Await user approval of Step 06; then Step 07 — Evidence-Aware Reception Engine.

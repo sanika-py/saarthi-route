@@ -46,8 +46,9 @@ test("ambulance view shows destination, ETA and reception with evidence badge", 
 test("offline view labels reception as CACHED with its age, never as current", () => {
   render(<AmbulanceView ambulanceId="AMB-07" data={full} connectivity="offline" cachedAge={4} />);
   expect(container.querySelector("[data-testid=evidence-badge-acknowledged]")).toBeNull();
-  const cached = container.querySelector("[data-testid=evidence-badge-cached]");
+  const cached = container.querySelector("[data-testid=amb-reception] [data-testid=evidence-badge-cached]");
   expect(cached.textContent).toContain("age 4 min");
+  expect(container.querySelector("[data-testid=amb-cached-badge]").textContent).toContain("age 4 min");
   expect(container.querySelector("[data-testid=connectivity-badge]").textContent).toBe("Offline");
 });
 

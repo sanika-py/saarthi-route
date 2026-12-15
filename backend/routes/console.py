@@ -32,6 +32,7 @@ async def candidates(incident_id: str, member: dict = Depends(require_role(*READ
     latest = {}
     async for a in db.acknowledgements.find({"incident_id": incident_id}, {"_id": 0}).sort("version", 1):
         latest[a["hospital_id"]] = a
+    open_requests = set(await db.verification_requests.distinct("hospital_id", {"incident_id": incident_id, "status": {"$in": ["PENDING", "SENT"]}}))
     rows = []
     for h in permitted:
         rows.append({
@@ -42,6 +43,7 @@ async def candidates(incident_id: str, member: dict = Depends(require_role(*READ
             # Step 05 stub: no evidence is evaluated until the Evidence Engine (Step 07).
             "evidence": {"state": "UNKNOWN", "age_min": None, "rule_id": None, "computed": False},
             "latest_response": response_summary(latest.get(h["hospital_id"])),
+            "open_request": h["hospital_id"] in open_requests,
         })
     rows.sort(key=lambda r: r["route"]["eta_min_low"])
     abstain = None if rows else {"output": "ABSTAIN", "rule_id": "R0",

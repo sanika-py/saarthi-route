@@ -101,6 +101,20 @@ Testing agent iteration_2 (`/app/test_reports/iteration_2.json`): live Clerk RBA
 
 Not verified: map tile-failure fallback (coded, not triggered in testing).
 
+### Step 06 — Hospital reception portal and ambulance status
+| Check | Method | Result |
+|---|---|---|
+| Backend suites | `pytest backend/tests` | 63/63 PASS. New test_reception.py (12): ack creates versioned record with server-set confirmed_at/validity/version (client confirmed_at/version → 422); limitations required for ACK_LIMITED (empty/blank → 422) and refused on plain ACK; coordinator A cannot respond/revoke/restrict for hospital B (403/404), dispatcher/viewer/admin cannot acknowledge (403); revoke → stale ack (old based_on_version) 409 STALE, revoking twice 409, new ack on the revoked version restores; replay of same event_id is a no-op (1 ack, 1 event), reuse for another incident 409; silence timeout writes NO_RESPONSE, creates no acknowledgement, late response accepted; phone verification PHONE_RECORDED + recording dispatcher, non-portal hospital request 422; restriction versioned, affected incidents get RESTRICTION event + audit notice; revocation pushed over WebSocket to dispatcher; ambulance status minimum data and REVOKED after revocation; expired ack never shown as current; responses refused for closed incident |
+| Component tests | Jest | 31/31 PASS. AmbulanceView: no input/select/textarea/button/form in any state (DOM test), destination/ETA/acknowledged badge, offline shows CACHED with age and never the current state; ResponseSummary REVOKED with version |
+| Live suite (real Clerk tokens) | `pytest backend/tests_live -n 0` | test_live_reception.py 7/7; full regression 32 passed, 1 skipped |
+| Testing agent iteration_4 | Browser (two sessions) + live API | Coordinator at 375: only H-01 cards, exact disclaimer, arrival window, statuses only; Acknowledge, Acknowledge with limitations (blank disabled), Unable to confirm, Report exception, Revoke with confirmation; dispatcher console updated live without reload (latest response REVOKED, "Acknowledgement revoked" alert); stale tab rejected with refresh; NO_RESPONSE after 3 min with no acknowledgement and a console alert; `/ambulance/AMB-43` at 375 read-only, Online → Offline → Online; no "reserved/guarantee" wording |
+| Findings fixed after iteration_4 | — | (1) offline with no destination had no CACHED badge → top-level Cached · age badge; (2) coordinator on /console saw endless loading → role guard; plus responses refused for non-active incidents (test added), candidate cards show "Request open · awaiting response", re-acknowledge de-emphasised, larger crew type |
+| Screenshots | Playwright | `/hospital` 375 before/after ack-with-limitations → revoke; `/console?incident=INC-0013` 1920 after revocation; `/ambulance/AMB-31` 375 online (0 form controls) and offline (Cached · age 0 min, Offline) |
+| Clean-up | DB check | TEST_ incidents INC-0013..0016 and their requests, acknowledgements, events and restrictions deleted; app database back to 12 hospitals, 8 incidents, 0 restrictions (audit entries kept, append-only) |
+
+Not verified: realtime under multiple backend workers (single worker by design, D-21).
+
+
 ## Simulated functionality (data) — earlier steps
 
 ### Step 03 — Database, schemas, synthetic datasets

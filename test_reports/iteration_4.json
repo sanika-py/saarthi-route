@@ -1,0 +1,41 @@
+{
+  "summary": "Step 06 (Hospital Reception Portal, acknowledgement service, read-only Ambulance Status) tested end-to-end with real Clerk sessions on the preview URL. Backend: new live suite tests_live/test_live_reception.py 7/7 passed (covers request create/duplicate 409/non-participating 422, coordinator own-hospital scoping, RBAC 403 for other hospital/dispatcher/admin/medcontrol, client confirmed_at/version 422, blank limitations 422, ACK + limitations rule, duplicate event_id no-op, stale 409, superseded/revoked not revocable 409, revoke other hospital 404, RECEPTION_REVOKED in timeline, console latest_response REVOKED, UNABLE_TO_CONFIRM note, phone verification PHONE_RECORDED + recorded_by, coordinator 403, missing responder_ref 422, ambulance status RBAC/404/401 and updates text). NO_RESPONSE job verified live: request unanswered >3 min became NO_RESPONSE, 0 acknowledgements created, NO_RESPONSE alert on console summary, portal card shows 'No response recorded (silence is not acceptance or refusal)', late Acknowledge accepted (status Responded). Regressions: backend pytest 62/62, tests_live 32 passed/1 skipped, Jest 31/31. Frontend (Playwright, two browser contexts): send-request buttons only on participating candidates (none on H-05/H-07/H-11), success toast then 'already open' toast; coordinator '/' -> /hospital at 375px, no horizontal overflow, only H-01 cards, exact disclaimer copy, arrival window + stored-estimate label, observation statuses only; Acknowledge -> ACKNOWLEDGED + Revoke button; limitations submit disabled for empty/blank, records & lists limitations; Revoke confirm -> 'Revoked ... revoked at v3'; dispatcher console updated live without reload (candidate-response-H-01 ACKNOWLEDGED -> REVOKED, alert 'Acknowledgement revoked'); incident detail shows RECEPTION_REVOKED and open-ambulance-view link; Unable to confirm -> Unknown + 'Hospital unable to confirm'; stale tab (websocket blocked) rejected with 'A newer response exists...' toast and list refreshed; Report exception / Report a service restriction forms require non-blank scope, restriction listed, console alerts 'Service restriction reported' for linked incidents. /ambulance/AMB-43 at 375px: no inputs/buttons inside screen-ambulance, Online badge, 'None recorded. Proceed under the existing protocol.', stored-estimate wording, revocation text in updates; offline -> Offline badge + cached notice; back online -> Online; /ambulance/unassigned -> 'No ambulance selected'. No 'bed reserved'/'guaranteed' text. Only minor issues found (below).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/acknowledgements, POST /api/phone-verifications", "issue": "No incident status check: responses can be recorded for a non-ACTIVE (closed) incident (reception-requests does check ACTIVE)."},
+      {"endpoint": "POST /api/restrictions", "issue": "Restrictions are stored with active=True but there is no way to lift/expire them; they accumulate forever on the portal and on any future ambulance destination block."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AmbulanceView offline state", "issue": "When offline, no CACHED EvidenceBadge is rendered because the CACHED badge lives only inside the Reception block, which shows 'No destination yet' whenever destination is null (always the case until Step 09). Only the text notice amb-cached-notice ('Showing last known information from N min ago') appears. Spec asks for a CACHED badge with age instead of current state; consider rendering a top-level CACHED badge next to the connectivity badge whenever cachedAge != null.", "selector": "[data-testid=amb-reception], [data-testid=amb-cached-notice]", "priority": "MEDIUM"},
+      {"component": "Console route guard", "issue": "Coordinator navigating directly to /console sees the Operations console shell with perpetual 'Loading...' tiles (APIs return 403 and react-query retries) instead of a 'Not available for your role' empty state like /ambulance has. Nav correctly hides the link and '/' redirects correctly.", "selector": "[data-testid=screen-console]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/ambulance/:id at 375px", "issues": ["'Large type' is modest: destination line is 17px (text-sa-section); body/updates ~16px. Consider larger type for crew glanceability (e.g. 20-24px for destination/ETA)."]},
+      {"screen": "Console candidate cards", "issues": ["'Send reception request' button stays fully enabled after a request is already open for that hospital; only the error toast tells the dispatcher. Consider showing 'Request open · awaiting response' and disabling the button."]},
+      {"screen": "/hospital request card", "issues": ["After acknowledging, the primary 'Acknowledge' button remains the dominant CTA, inviting accidental re-acknowledgement (creates a new version). Consider de-emphasising when latest response is ACTIVE ACK."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests_live/test_live_reception.py", "/app/test_reports/pytest/live_reception.xml", "/app/test_reports/pytest/live_all.xml"],
+  "action_items": [
+    "Render a CACHED EvidenceBadge with age (top-level, not only in Reception block) on /ambulance/:id when offline so the cached state is badged even with no destination",
+    "Add a role guard on /console (and other dispatcher-only pages) showing a not-permitted empty state for HOSPITAL_COORDINATOR instead of endless loading",
+    "Optional: reject acknowledgements/phone verifications for non-ACTIVE incidents (409)",
+    "Optional: show open-request state on candidate cards; add restriction lift/expiry in a later step"
+  ],
+  "critical_code_review_comments": [
+    "ack_service._claim: stale check (based_on vs latest ack version) and version allocation are not atomic; correctness relies on the unique (incident_id, hospital_id, version) index on incident_events. A concurrent system event (NO_RESPONSE/RESTRICTION) can take the version and cause a legitimate ack to be rejected as STALE (rare, user just retries) - acceptable but worth a comment.",
+    "ambulance.py UPDATE_TEXT for NO_RESPONSE says 'No response from hospital yet' - fine; updates list key `${hospital_id}-${version}` is unique per hospital so OK.",
+    "RequestActions: Acknowledge remains available while an ACTIVE ack exists (re-ack supersedes) - intentional? document it."
+  ],
+  "updated_files": ["/app/backend/tests_live/test_live_reception.py (new)"],
+  "success_rate": {"backend": "100% (7/7 new live + 62/62 pytest + 32 live regression)", "frontend": "~95% (all requested flows pass; offline CACHED badge missing in no-destination case)"},
+  "test_credentials": "Used dispatcher/coordinator(H-01)/admin/medcontrol +clerk_test users from /app/memory/test_credentials.md via make_tickets.py. Accidentally created Clerk user coordinator2+clerk_test@example.com via make_tickets.py; it was deleted from Clerk (never had a users doc).",
+  "seed_data_creation": "Created and then deleted: INC-0014 (AMB-41, live suite fixture), INC-0015 (AMB-42, TEST_ no response), INC-0016 (AMB-43, TEST_ UI reception) with their requests/acks/events/processed_events; H-01 restriction v1 'TEST_ CT scanner out of service' deleted. Data I did not create that was touched: main agent's TEST_ incident INC-0013 received a RESTRICTION incident_event (deleted) and RESTRICTION_NOTICE/RESTRICTION_REPORTED audit entries plus alerts (audit entries left in place since audit is append-only). Audit entries for my deleted incidents also remain.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Live suite: cd /app/backend && python -m pytest tests_live -n 0 (now includes test_live_reception.py using AMB-41, self-cleaning). Tickets: cd backend/tests_live && python make_tickets.py coordinator dispatcher (single-use; regenerate per browser run; do NOT pass unknown names - clerk_user creates new Clerk users). Stale-tab test trick: in tab B use page.route_web_socket('**/api/ws**', lambda ws: None) to stop live refresh. NO_RESPONSE needs ~3.2 min wait. Destination decisions are 501 until Step 09, so ambulance reception block always shows 'No destination yet'."
+}

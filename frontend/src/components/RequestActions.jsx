@@ -48,9 +48,13 @@ export const RequestActions = ({ request }) => {
   if (mode === "limited") return <LimitationsForm id={id} busy={busy === "ACK_LIMITED"} onSubmit={(items) => respond("ACK_LIMITED", items)} onCancel={() => setMode(null)} />;
   if (mode === "revoke") return <RevokeConfirm id={id} busy={busy === "REVOKE"} onConfirm={revoke} onCancel={() => setMode(null)} />;
   if (mode === "exception") return <RestrictionForm hospitalId={r.hospital_id} incidentId={id} onDone={() => setMode(null)} />;
+  const acked = latest?.status === "ACTIVE" && latest.response_type !== "UNABLE_TO_CONFIRM";
+  const AckButton = acked ? SecondaryButton : PrimaryButton;
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" data-testid={`request-actions-${id}`}>
-      <PrimaryButton onClick={() => respond("ACK")} loading={busy === "ACK"} disabled={!!busy} data-testid={`ack-button-${id}`}>Acknowledge</PrimaryButton>
+      <AckButton onClick={() => respond("ACK")} loading={acked ? undefined : busy === "ACK"} disabled={!!busy} data-testid={`ack-button-${id}`}>
+        {acked ? "Acknowledge again (replaces current)" : "Acknowledge"}
+      </AckButton>
       <SecondaryButton onClick={() => setMode("limited")} disabled={!!busy} data-testid={`ack-limited-button-${id}`}>Acknowledge with limitations</SecondaryButton>
       <SecondaryButton onClick={() => respond("UNABLE_TO_CONFIRM")} disabled={!!busy} data-testid={`unable-button-${id}`}>Unable to confirm</SecondaryButton>
       <SecondaryButton onClick={() => setMode("exception")} disabled={!!busy} data-testid={`exception-button-${id}`}>Report exception</SecondaryButton>

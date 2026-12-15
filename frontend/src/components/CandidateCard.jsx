@@ -57,8 +57,8 @@ export const CandidateCard = ({ candidate, required = [], onRequest, requesting 
       {c.latest_response !== undefined && <LatestResponse c={c} />}
       {c.is_current_destination && <p className="mt-2 text-sa-caption font-semibold">Current authorised destination</p>}
       {onRequest && c.participating && (
-        <SecondaryButton className="mt-3" disabled={requesting} onClick={() => onRequest(c.hospital_id)} data-testid={`send-request-${c.hospital_id}`}>
-          Send reception request
+        <SecondaryButton className="mt-3" disabled={requesting || c.open_request} onClick={() => onRequest(c.hospital_id)} data-testid={`send-request-${c.hospital_id}`}>
+          {c.open_request ? "Request open · awaiting response" : "Send reception request"}
         </SecondaryButton>
       )}
     </li>

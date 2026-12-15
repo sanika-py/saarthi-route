@@ -177,6 +177,14 @@ Templates: `backend/.env.example`, `frontend/.env.example` (names only).
 - D-27 Incident edit after creation covers observations and capability requirements (PATCH); scenario/priority/ambulance/location are set at creation only (priority patchable via API, no UI yet).
 - D-28 Live refresh: `hooks/useLiveUpdates.js` (WebSocket, falls back to 3 s refetch while disconnected). Open editors keep their draft on live refresh and show a notice if the incident changed underneath; saving then gets 409 VERSION_CONFLICT.
 - D-29 Map: react-leaflet 5 + leaflet 1.9.4, OSM tiles with attribution, circle markers (no green). Falls back to a coordinate list only after 6 tile errors with no tile loaded. design.md received (upload "design (1).md") and inserted verbatim as DESIGN.md Part 1 between BEGIN/END markers; byte-identical to the upload (SHA-256 860fd186…d6e1). All Addendum 10.1 hex values match the original. Original gives radius-card 18–22px and radius-large 26–30px as suggestions; the Addendum fixes them at 20px and 28px (within range).
+- D-30 Step 06 manual reception request (justified addition): `POST /api/incidents/{id}/reception-requests` (dispatcher, participating hospitals only, one open request per hospital) so the portal can be exercised before the Step 08 engine. Stored in `verification_requests` with origin DISPATCHER and no rule/output; never the mandatory pre-alert. Departure never waits for it (SI-2).
+- D-31 Versions are server-set. Client sends `based_on_version` = the latest acknowledgement-or-revocation version it saw (`response_version`, 0 if none); anything else → 409 STALE (SI-4). New version = next per-(incident, hospital) version in `incident_events`, shared with NO_RESPONSE and RESTRICTION notices. Duplicate `event_id` → no-op.
+- D-32 Portal responder reference = the signed-in coordinator (`HOSPITAL_COORDINATOR:<user id>`); phone verifications require the hospital desk/role spoken to plus the recording dispatcher id. Validity window default 30 min (`uerp/params.py`, synthetic). Responses are refused for non-active incidents.
+- D-33 NO_RESPONSE job: in-process asyncio loop every 10 s; requests past `response_due_at` (3 min, synthetic) become NO_RESPONSE with an incident event + audit + push. It never creates or changes an acknowledgement (SI-5); late responses are still accepted.
+- D-34 Reception display state for Step 06 (`reception_state`): REVOKED, UNABLE_TO_CONFIRM → Unknown, past valid_until → EXPIRED, inside window → ACKNOWLEDGED, computed server-side at read time. Console candidate evidence badges stay the Step 07 stub; a separate "Latest hospital response" line shows the record.
+- D-35 Ambulance view `/ambulance/AMB-NN`: any AMBULANCE_VIEWER, DISPATCHER, MEDICAL_CONTROL or ADMIN may view any ambulance (synthetic demo; no per-crew binding). No observations or patient reference are sent. Offline shows last known data from localStorage with a CACHED badge and age.
+- D-36 Navigation is role-scoped: console for DISPATCHER/MEDICAL_CONTROL/ADMIN, hospital portal for coordinators, ambulance view for viewers and operations roles; `/` routes each role to its home; console/incident screens show "Not available for your role" to others.
+
 
 ## 13. Task statuses (mirror of TASKS.md)
 | Step | Task | Status |
@@ -185,13 +193,16 @@ Templates: `backend/.env.example`, `frontend/.env.example` (names only).
 | 02 | Design system and application shell | VERIFIED (approved by user) |
 | 03 | Database, schemas, synthetic datasets | VERIFIED (approved by user) |
 | 04 | Backend foundation and API contracts | VERIFIED (approved by user) |
-| 05 | Dispatcher console and incident management | IN PROGRESS (all acceptance checks passed; awaiting user approval) |
-| 06–12 | — | NOT STARTED |
+| 05 | Dispatcher console and incident management | VERIFIED (approved by user) |
+| 06 | Hospital portal and ambulance status | IN PROGRESS (all acceptance checks passed; awaiting user approval) |
+| 07–12 | — | NOT STARTED |
 
 ## 14. Files created and modified
 Step 01 created: brain.md, TASKS.md, DESIGN.md, ARCHITECTURE.md, API_CONTRACTS.md, TEST_REPORT.md, backend/.env.example, frontend/.env.example.
 Step 02 created: frontend/src/styles/tokens.css, styles/base.css, components/{DemoBanner,AppShell,SideRail,BottomNav,PrimaryButton,SectionHeader,MetricCard,StateViews,EvidenceBadge}.jsx, components/navItems.js, pages/{DesignGallery,ScreenPending,Login}.jsx, src/setupTests.js, src/tests/{EvidenceBadge,contrast,AppShell}.test.js.
 Step 02 modified: frontend/src/App.js (router), src/index.js (font + token imports), src/index.css (removed scaffold body font), tailwind.config.js (sa-* tokens), public/index.html (title, removed Inter CDN), package.json (@fontsource/lexend, jest moduleNameMapper).
+Step 06 created: backend/uerp/{__init__,params}.py, services/ack_service.py, routes/{acknowledgements,ambulance}.py, tests/api/test_reception.py; frontend/src/pages/{HospitalPortal,AmbulanceStatus}.jsx, components/{RequestCard,RequestActions,RestrictionForm,ResponseSummary,AmbulanceView}.jsx, hooks/usePortalAction.js, tests/AmbulanceView.test.js. Testing agent added backend/tests_live/test_live_reception.py.
+Step 06 modified: backend/server.py (routers + NO_RESPONSE job), models/{verification,acknowledgement,restriction,audit,__init__}.py, routes/{hospitals,console}.py, tests/api/test_api.py, tests_live/test_live_clerk_rbac.py (request keys); frontend App.js (routes, role home, OpsOnly guard), navItems.js (role-scoped items, homeFor), PrimaryButton.jsx (SecondaryButton), CandidateCard.jsx, Console.jsx, IncidentDetail.jsx, IncidentEditors.jsx (CapabilityPicker legend/idPrefix), useLiveUpdates.js, constants/saarthi.js, tests/AppShell.test.js.
 Step 05 created: backend/routing/{__init__,stored_adapter}.py, routes/console.py, tests/api/test_console.py; frontend/src/pages/{Console,IncidentDetail,IncidentForm}.jsx, components/{IncidentCard,CandidateCard,MapView,ObservationLabel,IncidentEditors}.jsx, hooks/useLiveUpdates.js, constants/saarthi.js, tests/ConsoleCards.test.js. Testing agent added backend/tests_live/test_live_console.py.
 Step 05 modified: backend/server.py (console router), routes/incidents.py (monotonic ID counter), tests/conftest.py (one test DB per pytest worker), tests/api/{conftest,test_api}.py; frontend App.js (routes), index.js (leaflet css), navItems.js, package.json (leaflet 1.9.4, react-leaflet 5.0.0).
 Step 04 created: backend/clerk_auth.py, core/{rbac,errors,events,realtime}.py, services/{__init__,audit_service}.py, routes/{__init__,auth,incidents,hospitals,records,ws}.py, tests/api/{__init__,conftest,test_api}.py; frontend/src/components/auth/{ClerkAuthProvider,AuthGate}.jsx, src/api/client.js, src/pages/UsersAdmin.jsx; /app/auth_testing.md. Testing agent added backend/tests_live/test_live_clerk_rbac.py.
@@ -207,12 +218,14 @@ Step 02: Jest 25/25 passed (EvidenceBadge 11, contrast 1, AppShell 13). Testing 
 Step 03: pytest backend/tests/unit 23/23 passed; seed run twice (12/8 inserted, then 0/0 inserted, counts unchanged); Jest 25/25 after badge change.
 Step 04: pytest backend/tests 47/47 (unit 23 + api 24); testing agent iteration_2: live Clerk suite 18/19 then 19/19 after fixes, frontend 100%; curl transcript with a real Clerk token (TEST_REPORT.md); Jest 25/25.
 Step 05: pytest 51/51 (run twice); live suite tests_live 25 passed, 1 skipped; Jest 27/27; testing agent iteration_3 backend 7/7, frontend all requested flows pass, 4 findings fixed.
+Step 06: pytest 63/63; Jest 31/31; testing agent iteration_4: live reception suite 7/7, live regression 32 passed / 1 skipped, frontend all requested flows pass; 2 UI findings + 3 suggestions fixed afterwards (see TEST_REPORT.md).
 
 ## 16. Verified screens
 - `/design` greyscale badge gallery after the REPORTED border change (Step 03).
 - `/sign-in` (Clerk, Continue with Google) at 1920 and 375; signed-out `/console` redirects to `/sign-in`; signed-in shell with email/role; Access pending screen; `/admin/users` (testing agent, Step 04).
 - `/console?incident=INC-0002` at 1920 (map, destination, route card, 4 cath-lab candidates, live) and 768; `/incidents/INC-0001` at 1920 and 768 (six Unknown labels, requirements editor). No horizontal scroll at either width (Step 05).
 - `/design` at 1920×800 and 375×800 (normal and greyscale); `/hospital` at 375; `/ambulance/unassigned` at 1920. All show banner; no horizontal scroll.
+- Step 06: `/hospital` as coordinator (H-01) at 375 before and after acknowledge-with-limitations → revoke (scrollWidth 375); `/console?incident=INC-0013` at 1920 showing REVOKED latest response and the revocation alert; `/ambulance/AMB-31` at 375 online (no form controls) and offline (Offline + Cached · age badge).
 
 ## 17. Known bugs
 No functional bugs. Open observations:
@@ -220,12 +233,13 @@ No functional bugs. Open observations:
 - Phone layout has no SAARTHI wordmark (brand is in the desktop rail only). Demo banner wraps to 3 lines at 375/320px.
 - `/design` is reachable on phones only by URL (by design).
 - Step 04: all testing-agent findings fixed (coordinator without hospital 500 → 403; event_id replay across hospitals → 409; Clerk lookups moved off the event loop; WebSocket re-checks role on every push; /admin/users guarded on the client and reachable from the phone bottom bar; Access pending card visible with a Sign out button). Remaining notes: FastAPI `on_event` deprecation warning (harmless); the preview sign-in card shows Clerk's "Development mode" footer (production uses live keys).
+- Step 06 open items: service restrictions can be reported but not yet lifted or expired (they stay active); the ambulance view always shows "None recorded" for destination until decisions exist (Step 09); a concurrent system event (NO_RESPONSE/RESTRICTION) can take a version at the same moment as an acknowledgement, which is then refused as STALE and must be resent (rare, safe).
 
 ## 18. Deployment status
 Preview running at the platform preview URL (in `frontend/.env` REACT_APP_BACKEND_URL). Not deployed to production. Production deploy is a user-initiated action on Emergent and consumes credits; not attempted in Step 01.
 
 ## 19. Exact next action
-Wait for user approval of Step 05. Next: Step 06 — Hospital reception portal and ambulance status.
+Wait for user approval of Step 06. Next: Step 07 — Evidence-Aware Reception Engine.
 
 ## 20. Decision history (date-free)
 | Decision | Reason | Approved by |

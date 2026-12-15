@@ -4,7 +4,8 @@ import ClerkAuthProvider from "./components/auth/ClerkAuthProvider";
 import { AuthGate } from "./components/auth/AuthGate";
 import { AppShell, BareShell } from "./components/AppShell";
 import Login, { Register } from "./pages/Login";
-import ScreenPending from "./pages/ScreenPending";
+import ScreenPending, { PageHeader } from "./pages/ScreenPending";
+import { EmptyState } from "./components/StateViews";
 import DesignGallery from "./pages/DesignGallery";
 import UsersAdmin from "./pages/UsersAdmin";
 import Console from "./pages/Console";
@@ -23,6 +24,15 @@ const PENDING = [
 
 const Home = () => <Navigate to={homeFor(useMe()?.role)} replace />;
 
+const OPS = ["DISPATCHER", "MEDICAL_CONTROL", "ADMIN"];
+const OpsOnly = ({ children }) =>
+  OPS.includes(useMe()?.role) ? children : (
+    <section data-testid="screen-not-permitted">
+      <PageHeader id="not-permitted" title="Not available for your role" />
+      <EmptyState id="not-permitted" title="Not available for your role" message="This screen is for dispatchers, medical control and administrators." />
+    </section>
+  );
+
 function App() {
   return (
     <BrowserRouter>
@@ -40,11 +50,11 @@ function App() {
               {PENDING.map((p) => (
                 <Route key={p.id} path={p.path} element={<ScreenPending {...p} />} />
               ))}
-              <Route path="/console" element={<Console />} />
+              <Route path="/console" element={<OpsOnly><Console /></OpsOnly>} />
               <Route path="/hospital" element={<HospitalPortal />} />
               <Route path="/ambulance/:id" element={<AmbulanceStatus />} />
-              <Route path="/incidents/new" element={<IncidentForm />} />
-              <Route path="/incidents/:id" element={<IncidentDetail />} />
+              <Route path="/incidents/new" element={<OpsOnly><IncidentForm /></OpsOnly>} />
+              <Route path="/incidents/:id" element={<OpsOnly><IncidentDetail /></OpsOnly>} />
               <Route path="/admin/users" element={<UsersAdmin />} />
               <Route path="/design" element={<DesignGallery />} />
               <Route

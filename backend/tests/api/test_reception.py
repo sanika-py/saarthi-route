@@ -213,6 +213,20 @@ def test_ambulance_status_read_only_minimum_data(client):
     assert [u["type"] for u in s["updates"]][:2] == ["REVOKE", "ACK_LIMITED"]
 
 
+def test_responses_refused_for_closed_incident(client):
+    from core.db import db
+    iid = _incident(client)
+    _request(client, iid)
+
+    async def close():
+        await db.incidents.update_one({"incident_id": iid}, {"$set": {"status": "CLOSED"}})
+    _db_call(client, close)
+    assert _ack(client, _resp(iid, 0)).status_code == 409
+    phone = client.post("/api/phone-verifications", json={**_resp(iid, 0), "responder_ref": "ED desk"}, headers=as_user("u_dispatch"))
+    assert phone.status_code == 409 and phone.json()["error"]["code"] == "INCIDENT_NOT_ACTIVE"
+
+
+
 def test_expired_ack_never_shown_as_current():
     from datetime import datetime, timezone
     from services.ack_service import reception_state
