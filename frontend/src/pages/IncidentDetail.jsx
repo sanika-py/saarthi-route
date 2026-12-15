@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -17,14 +17,14 @@ const EDITORS = ["DISPATCHER", "MEDICAL_CONTROL"];
 const Card = ({ children, id }) => <section className="rounded-sa-card border border-sa-line bg-sa-white p-5" data-testid={id}>{children}</section>;
 const when = (t) => (t ? new Date(t).toLocaleString() : "—");
 
-const usePatch = (incident) => {
+const usePatch = (incident, baseVersion) => {
   const api = useApi();
   const qc = useQueryClient();
   const [saving, setSaving] = useState(false);
   const patch = async (changes, onDone) => {
     setSaving(true);
     try {
-      await api("patch", `/incidents/${incident.incident_id}`, { version: incident.version, ...changes });
+      await api("patch", `/incidents/${incident.incident_id}`, { version: baseVersion, ...changes });
       ["incident", "incidents", "candidates", "timeline"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       toast.success("Saved and recorded in the audit log");
       onDone?.();
@@ -37,15 +37,25 @@ const usePatch = (incident) => {
   return { patch, saving };
 };
 
+const StaleNotice = ({ show }) =>
+  show ? (
+    <p role="status" className="rounded-sa-small bg-sa-peach p-3 text-sa-label" data-testid="stale-draft-notice">
+      Someone else changed this incident while you were editing. Your draft is kept; saving it will be refused. Cancel to load the latest version.
+    </p>
+  ) : null;
+
 const Observations = ({ incident, canEdit }) => {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(incident.observations);
-  const { patch, saving } = usePatch(incident);
+  const [baseVersion, setBaseVersion] = useState(incident.version);
+  const { patch, saving } = usePatch(incident, baseVersion);
+  const startEdit = () => { setDraft(incident.observations); setBaseVersion(incident.version); setEditing(true); };
   return (
     <Card id="observations-card">
       <SectionHeader title={`Observations · information ${incident.completeness_pct}%`} />
       {editing ? (
         <form onSubmit={(e) => { e.preventDefault(); patch({ observations: draft }, () => setEditing(false)); }} className="flex flex-col gap-4">
+          <StaleNotice show={incident.version !== baseVersion} />
           <ObservationsEditor value={draft} onChange={setDraft} />
           <div className="flex gap-3">
             <PrimaryButton type="submit" loading={saving} data-testid="observations-save-button">Save observations</PrimaryButton>
@@ -69,7 +79,7 @@ const Observations = ({ incident, canEdit }) => {
               );
             })}
           </ul>
-          {canEdit && <button type="button" onClick={() => { setDraft(incident.observations); setEditing(true); }} className="mt-3 text-sa-label font-medium underline underline-offset-4" data-testid="observations-edit-button">Edit observations</button>}
+          {canEdit && <button type="button" onClick={startEdit} className="mt-3 text-sa-label font-medium underline underline-offset-4" data-testid="observations-edit-button">Edit observations</button>}
         </>
       )}
     </Card>
@@ -78,15 +88,26 @@ const Observations = ({ incident, canEdit }) => {
 
 const Requirements = ({ incident, canEdit }) => {
   const [draft, setDraft] = useState(incident.capability_requirements);
-  const { patch, saving } = usePatch(incident);
-  const dirty = JSON.stringify([...draft].sort()) !== JSON.stringify([...incident.capability_requirements].sort());
+  const [baseVersion, setBaseVersion] = useState(incident.version);
+  const { patch, saving } = usePatch(incident, baseVersion);
+  const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+  const dirty = !same(draft, incident.capability_requirements);
+  useEffect(() => {
+    if (!dirty) {
+      setBaseVersion(incident.version);
+    }
+  }, [incident.version, dirty]);
   return (
     <Card id="requirements-card">
       <SectionHeader title="Authorised capability requirements" />
       {canEdit ? (
         <div className="flex flex-col gap-3">
+          <StaleNotice show={dirty && incident.version !== baseVersion} />
           <CapabilityPicker value={draft} onChange={setDraft} />
-          <PrimaryButton className="self-start" disabled={!dirty} loading={saving} onClick={() => patch({ capability_requirements: draft })} data-testid="requirements-save-button">Save requirements</PrimaryButton>
+          <div className="flex gap-3">
+            <PrimaryButton disabled={!dirty} loading={saving} onClick={() => patch({ capability_requirements: draft })} data-testid="requirements-save-button">Save requirements</PrimaryButton>
+            {dirty && <button type="button" className="min-h-[var(--touch-target)] rounded-sa-pill border border-sa-ink px-6" onClick={() => { setDraft(incident.capability_requirements); setBaseVersion(incident.version); }} data-testid="requirements-cancel-button">Cancel</button>}
+          </div>
         </div>
       ) : (
         <p className="text-sa-body" data-testid="requirements-readonly">
@@ -149,8 +170,8 @@ export default function IncidentDetail() {
         <Link to={`/console?incident=${inc.incident_id}`} className="mt-2 inline-block text-sa-label underline underline-offset-4" data-testid="back-to-console">View candidates in console</Link>
       </div>
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Observations key={`o-${inc.version}`} incident={inc} canEdit={canEdit} />
-        <Requirements key={`r-${inc.version}`} incident={inc} canEdit={canEdit} />
+        <Observations incident={inc} canEdit={canEdit} />
+        <Requirements incident={inc} canEdit={canEdit} />
       </div>
       <Timeline incidentId={inc.incident_id} />
     </section>

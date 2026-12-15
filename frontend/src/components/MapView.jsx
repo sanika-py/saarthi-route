@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { MapContainer, TileLayer, CircleMarker, Tooltip, useMap } from "react-leaflet";
 import { useEffect } from "react";
 import { ErrorState } from "./StateViews";
@@ -22,6 +22,11 @@ const CoordinateList = ({ incident, candidates }) => (
 
 export const MapView = ({ incident, candidates }) => {
   const [tileError, setTileError] = useState(false);
+  const tiles = useRef({ ok: 0, failed: 0 });
+  const onTileError = () => {
+    tiles.current.failed += 1;
+    if (tiles.current.ok === 0 && tiles.current.failed >= 6) setTileError(true);
+  };
   const points = useMemo(
     () => [[incident.location.lat, incident.location.lng], ...candidates.map((c) => [c.lat, c.lng])],
     [incident, candidates],
@@ -40,7 +45,7 @@ export const MapView = ({ incident, candidates }) => {
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          eventHandlers={{ tileerror: () => setTileError(true) }}
+          eventHandlers={{ tileerror: onTileError, tileload: () => { tiles.current.ok += 1; } }}
         />
         <FitBounds points={points} />
         <CircleMarker center={points[0]} radius={9} pathOptions={{ color: "#080808", fillColor: "#080808", fillOpacity: 1 }}>

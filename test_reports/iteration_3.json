@@ -1,0 +1,44 @@
+{
+  "summary": "Step 05 console / incident detail / create form tested against the preview URL with real Clerk tokens and sign-in tickets. Backend live suite tests_live/test_live_console.py 7/7 pass: summary RBAC (DISPATCHER/MEDICAL_CONTROL/ADMIN 200, coordinator/pending 403, no token 401), INC-0001..0008 listed, INC-0002 candidates exactly H-01/H-02/H-03/H-09 sorted by ETA with UNKNOWN evidence and stored-estimate method, INC-0004 only H-05 non-participating, INC-0005 ABSTAIN R0, 404/403 on candidates/timeline, created incident 0% + broad set, MEDICAL_CONTROL requirement patch filters to cath-lab hospitals and is audited, ADMIN patch 403, WS push on incident.created. UI (1920): counters 8/0/0, 8 cards, 'Live updates', card click sets ?incident=INC-0002, Leaflet map with OSM attribution, lavender destination card 'None recorded', mint route card with stored-estimate wording, 4 candidate cards (white bg, ETA range, declared capabilities, Unknown badge, 'Not evaluated'), INC-0004 'Not on portal · phone only', INC-0005 abstain card, verification-queue empty state. Keyboard-only create (Tab x10 to New incident, Enter, type scenario/AMB-12, Tab to submit, Enter) -> /incidents/INC-0009, all 6 obs-label Unknown, information 0%. Observation edit (breathing SUSPECTED 'laboured' CALLER) -> 'Suspected', 17%, INCIDENT_UPDATED in change history; CATH_LAB requirement save -> console candidates reduced; live WS refresh of list (patched scenario + new card + counter) and detail (priority P2) without reload. MEDICAL_CONTROL: picker + obs edit visible, no New incident button, audit actor MEDICAL_CONTROL. ADMIN: requirements-readonly, no edit, no New incident, /incidents/new shows 'Dispatchers only'. 1920 and 768: no horizontal scroll, demo banner, no 'guarantee'/'bed reserved'/'readiness'. Two real bugs found (audit history bleed on reused IDs; unsaved edits discarded on live update).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/incidents + GET /api/incidents/{id}/timeline", "issue": "incident_id = max(existing)+1, so after an incident is deleted its ID is reused, and the timeline's change history (audit_events filtered only by entity 'incidents/INC-0009') shows the append-only audit rows of every earlier incident that had that ID. Reproduced: new INC-0009 showed 8 INCIDENT_CREATED/UPDATED rows from earlier test incidents, including a MEDICAL_CONTROL update that never happened to it. Fix: use a monotonic counter (counters collection with $inc, never reused) and/or filter audit by created_at >= incident.created_at or by a unique incident doc id. Also the INC-\\d{4} pattern means create returns a validation error after INC-9999."},
+      {"endpoint": "PATCH /api/incidents/{id}", "issue": "PATCH with ambulance_id returns 422 (field not patchable). Probably intended, but the spec says 'create/edit form': there is no UI to edit scenario/priority/ambulance/location after creation, only observations and requirements."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "IncidentDetail Observations/Requirements", "issue": "Both are keyed by incident.version (key=`o-${inc.version}`). Any remote change arriving via WS/poll remounts them, so an in-progress observation edit closes silently and unsaved capability ticks are dropped. Reproduced: MEDICAL_CONTROL had the editor open with chest_pain ASSESSED 'draft value' and ICU ticked; a dispatcher API PATCH -> editor closed, ICU unticked, no warning. Keep the draft and show a 'changed by someone else, reload/merge' notice instead (the 409 VERSION_CONFLICT already guards the save).", "selector": "[data-testid=observations-editor], [data-testid=capability-picker]", "priority": "MEDIUM"},
+      {"component": "MapView", "issue": "tileerror on ANY single tile sets tileError=true and replaces the whole map with the coordinate list, so one transient 404/timeout hides a working map. Use a threshold (e.g. several errors and no successful tileload) before falling back.", "selector": "[data-testid=map-view]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Console candidates header", "issues": ["'Required: CATH_LAB Evidence labels stay…' shows raw enum codes (CATH_LAB, REPLANTATION_SURGERY) instead of capabilityLabel(), and there is no full stop between the two sentences"]},
+      {"screen": "Observations editor (form + detail)", "issues": ["Status/source selects show raw uppercase enums (UNKNOWN, SUSPECTED, CALLER), while the labels elsewhere say Unknown/Suspected", "Each select has both aria-labelledby and aria-label. aria-labelledby takes precedence, so the status and source selects are both announced only as e.g. 'Breathing'. Drop aria-labelledby."]},
+      {"screen": "Console at 768px", "issues": ["Single column: the map, destination/route cards and candidates sit below all incident cards (10+), so selecting a card shows no visible change without a long scroll. Consider scrolling to the panel on select or a two-column layout at md."]},
+      {"screen": "Incident detail at 768px", "issues": ["The priority badge and live indicator column wraps under the header, left-aligned and visually off (items-end with a wrapped flex)"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests_live/test_live_console.py", "/app/backend/tests_live/make_tickets.py", "/app/test_reports/pytest/live_console.xml"],
+  "action_items": [
+    "Allocate incident IDs monotonically (never reuse) and/or scope timeline audit rows to the current incident instance",
+    "Preserve unsaved observation/requirement drafts on live refresh (stop keying editors by version while editing; show a stale-data notice)",
+    "Show capability labels instead of enum codes in the console 'Required:' line; show Title-case option labels in the obs selects; fix duplicate aria labelling",
+    "Optional: make the map tile fallback tolerant of single tile errors; improve the 768px console layout"
+  ],
+  "critical_code_review_comments": [
+    "routes/incidents.py:64 max+1 ID allocation: IDs are reused after deletion, and audit rows bleed into the new incident's history (reproduced)",
+    "IncidentDetail.jsx:152-153 key by version drops user drafts on every remote update (reproduced)",
+    "MapView.jsx:43 tileerror -> whole-map fallback on the first failed tile",
+    "Console.jsx:76 cand.data.requirements rendered raw, no capabilityLabel",
+    "console.py candidates: hospitals fetched with to_list(100) on every call, which is fine for 12 rows; summary alerts are global, not scoped to active incidents"
+  ],
+  "updated_files": ["/app/backend/tests_live/test_live_console.py", "/app/backend/tests_live/make_tickets.py", "/app/memory/test_credentials.md"],
+  "success_rate": {"backend": "100% (7/7 live)", "frontend": "~90% (all requested flows pass; 1 medium draft-loss bug, 1 history-bleed bug)"},
+  "test_credentials": "Added medcontrol+clerk_test@example.com (MEDICAL_CONTROL) to /app/memory/test_credentials.md; kept. Others unchanged.",
+  "seed_data_creation": "Created TEST_ incidents INC-0009/INC-0010 (UI + API) plus pytest-created ones; all deleted by incident_id (no incident_events were created). INC-0001..0008 were not modified. Audit rows remain (append-only), so the next INC-0009 will show stale history until the ID-reuse bug is fixed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `cd /app/backend/tests_live && python -m pytest test_live_console.py -n 0 -p no:cacheprovider --rootdir=/app/backend/tests_live`. For UI, run `python make_tickets.py dispatcher medcontrol admin` and read /tmp/tickets.json inside the browser script. Tickets are single-use, so regenerate before every browser run. Sign in with Clerk.client.signIn.create({strategy:'ticket'}) on /sign-in. Retest: create, delete and recreate an incident to check the change history is clean; open the editor, PATCH remotely, and check the draft is kept."
+}

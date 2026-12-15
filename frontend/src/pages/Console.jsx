@@ -11,6 +11,7 @@ import { SectionHeader } from "../components/SectionHeader";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { LoadingState, EmptyState, ErrorState } from "../components/StateViews";
 import { useLiveUpdates, LiveIndicator } from "../hooks/useLiveUpdates";
+import { capabilityLabel } from "../constants/saarthi";
 
 const Panel = ({ query, empty, children }) => {
   if (query.isLoading) return <LoadingState />;
@@ -73,7 +74,7 @@ const IncidentPanels = ({ incident }) => {
         <section>
           <SectionHeader title={`Permitted hospitals (${list.length})`} />
           <p className="mb-3 text-sa-caption text-sa-muted-strong">
-            {cand.data?.broad_set ? "No capability requirement set: broad set (all hospitals with general emergency care)." : `Required: ${cand.data?.requirements.join(", ")}`}
+            {cand.data?.broad_set ? "No capability requirement set: broad set (all hospitals with general emergency care)." : `Required: ${cand.data?.requirements.map(capabilityLabel).join(", ")}.`}
             {" "}Evidence labels stay Unknown until the Evidence Engine (Step 07).
           </p>
           {cand.data?.abstain ? (

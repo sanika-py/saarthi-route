@@ -46,11 +46,14 @@ async def candidates(incident_id: str, member: dict = Depends(require_role(*READ
 
 @router.get("/incidents/{incident_id}/timeline")
 async def timeline(incident_id: str, member: dict = Depends(require_role(*READERS))):
-    await _incident(incident_id)
-    events = await db.incident_events.find({"incident_id": incident_id}, {"_id": 0, "payload": 0}).sort("received_at", -1).to_list(200)
+    inc = await db.incidents.find_one({"incident_id": incident_id}, {"_id": 0, "created_at": 1})
+    if inc is None:
+        raise api_error(404, "Incident not found")
+    since = {"created_at": {"$gte": inc["created_at"]}}
+    events = await db.incident_events.find({"incident_id": incident_id, **since}, {"_id": 0, "payload": 0}).sort("received_at", -1).to_list(200)
     requests = await db.verification_requests.find({"incident_id": incident_id}, {"_id": 0}).sort("created_at", -1).to_list(200)
     decisions = await db.decisions.find({"incident_id": incident_id}, {"_id": 0}).sort("created_at", -1).to_list(200)
-    audit = await db.audit_events.find({"entity": f"incidents/{incident_id}"}, {"_id": 0, "before": 0, "after": 0}).sort("created_at", -1).to_list(100)
+    audit = await db.audit_events.find({"entity": f"incidents/{incident_id}", **since}, {"_id": 0, "before": 0, "after": 0}).sort("created_at", -1).to_list(100)
     return {"incident_id": incident_id, "events": events, "verification_requests": requests, "decisions": decisions, "changes": audit}
 
 

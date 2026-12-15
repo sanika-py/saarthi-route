@@ -8,8 +8,8 @@ Steps may not be reordered. If a step is BLOCKED, work stops and is reported; it
 | 01 | Project setup, documentation, architecture | none | VERIFIED | /api/health 200 OK (local + preview); `/` screenshot shows response; all docs created; .env.example names only (TEST_REPORT.md) ; DESIGN.md Part 1 byte-identical to uploaded design.md (SHA-256 match) | Approved by user. Auth method (D-06) carried to Step 04 |
 | 02 | Design system and application shell | 01 | VERIFIED | Jest 25/25; testing agent iteration_1 frontend 100%; screenshots of /design at 1920 and 375 (+greyscale); contrast ratios in TEST_REPORT.md | Approved by user |
 | 03 | Database, schemas, synthetic datasets | 01 | VERIFIED | pytest unit 23/23; seed twice: 12 hospitals + 8 incidents inserted then 0 inserted, counts unchanged; non-participating H-05/H-07/H-11; 13 collections + unique indexes listed (TEST_REPORT.md) | Approved by user |
-| 04 | Backend foundation and API contracts | 03 | IN PROGRESS | pytest 47/47; live Clerk suite 19/19; frontend sign-in UI 100% (iteration_2); curl transcript; OpenAPI route list; WebSocket verified through ingress (TEST_REPORT.md) | Awaiting user approval |
-| 05 | Dispatcher console and incident management | 02, 04 | NOT STARTED | | |
+| 04 | Backend foundation and API contracts | 03 | VERIFIED | pytest 47/47; live Clerk suite 19/19; frontend sign-in UI 100% (iteration_2); curl transcript; OpenAPI route list; WebSocket verified through ingress (TEST_REPORT.md) | Approved by user |
+| 05 | Dispatcher console and incident management | 02, 04 | IN PROGRESS | pytest 51/51; Jest 27/27; testing agent iteration_3 (live 7/7, UI flows incl. keyboard-only create, live refresh); screenshots of /console and /incidents/INC-0001 at 1920 and 768 (TEST_REPORT.md) | Awaiting user approval |
 | 06 | Hospital portal and ambulance status | 02, 04 | NOT STARTED | | |
 | 07 | Evidence-Aware Reception Engine | 04, 06 | NOT STARTED | | |
 | 08 | Selective Verification Engine | 07 | NOT STARTED | | |

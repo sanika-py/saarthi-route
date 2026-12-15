@@ -1,5 +1,7 @@
 import { OBSERVATION_KEYS, OBS_STATUSES, OBS_SOURCES, CAPABILITIES, selectCls, inputCls } from "../constants/saarthi";
 
+const title = (s) => s.charAt(0) + s.slice(1).toLowerCase();
+
 export const emptyObservations = () => Object.fromEntries(OBSERVATION_KEYS.map(([k]) => [k, { value: null, status: "UNKNOWN", source: "UNKNOWN" }]));
 
 export const ObservationsEditor = ({ value, onChange }) => {
@@ -15,17 +17,17 @@ export const ObservationsEditor = ({ value, onChange }) => {
         const o = value[key];
         return (
           <div key={key} className="grid grid-cols-1 gap-2 sm:grid-cols-[140px_150px_minmax(0,1fr)_130px] sm:items-center">
-            <span className="text-sa-label font-medium" id={`obs-label-${key}`}>{label}</span>
-            <select aria-labelledby={`obs-label-${key}`} aria-label={`${label} status`} className={selectCls} value={o.status}
+            <span className="text-sa-label font-medium">{label}</span>
+            <select aria-label={`${label} status`} className={selectCls} value={o.status}
               onChange={(e) => set(key, { status: e.target.value })} data-testid={`obs-status-${key}`}>
-              {OBS_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+              {OBS_STATUSES.map((s) => <option key={s} value={s}>{title(s)}</option>)}
             </select>
             <input aria-label={`${label} value`} className={inputCls} value={o.value || ""} disabled={o.status === "UNKNOWN"}
               placeholder={o.status === "UNKNOWN" ? "Unknown" : "Observed value"} required={o.status !== "UNKNOWN"}
               onChange={(e) => set(key, { value: e.target.value })} data-testid={`obs-value-${key}`} />
             <select aria-label={`${label} source`} className={selectCls} value={o.source}
               onChange={(e) => set(key, { source: e.target.value })} data-testid={`obs-source-${key}`}>
-              {OBS_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
+              {OBS_SOURCES.map((s) => <option key={s} value={s}>{s === "UNKNOWN" ? "Source unknown" : title(s)}</option>)}
             </select>
           </div>
         );

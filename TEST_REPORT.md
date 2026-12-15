@@ -88,6 +88,21 @@ Testing agent iteration_2 (`/app/test_reports/iteration_2.json`): live Clerk RBA
 
 ## Simulated functionality (data)
 
+### Step 05 — Dispatcher console and incident management
+| Check | Method | Result |
+|---|---|---|
+| Backend suites | `pytest backend/tests` (run twice) | 51/51 PASS. New test_console.py: unknown incident created and listed with 12 broad-set candidates sorted by ETA, evidence UNKNOWN, no "readiness"; cardiac INC-0002 → exactly H-01/H-02/H-03/H-09; burns INC-0004 → only H-05 (not on portal); INC-0005 → ABSTAIN R0; timeline/summary shape and RBAC; incident IDs never reused and history scoped to the incident |
+| Live suite (real Clerk tokens, preview URL) | `pytest backend/tests_live -n 0` | 25 passed, 1 skipped |
+| Component tests | Jest | 27/27 PASS: IncidentCard (temporary ID, "Priority unknown", "Info 0%", "No authorised destination", select callback); CandidateCard (ETA range, declared capability, Unknown badge, "Not evaluated", "Not on portal", no readiness / % / guarantee wording, no mint, no disabled button) |
+| Testing agent iteration_3 | Browser + live API | Backend 7/7. UI: counters 8/0/0, 8 incident cards, live indicator, ?incident selection, OSM map + attribution, lavender destination "None recorded", mint stored-estimate route card, candidate cards, abstain card, keyboard-only create → INC-0009 with six Unknown labels and 0 %, observation edit → Suspected + audit, requirement edit filters candidates, live WebSocket refresh of list and detail without reload |
+| Findings fixed after iteration_3 | — | (1) incident ID reuse mixed audit history → monotonic counter + lifetime-scoped timeline (test added); (2) live refresh discarded open drafts → drafts kept with a stale notice, save refused by 409; (3) one failed map tile hid the map → fallback after 6 errors with no tile loaded; (4) raw capability codes and uppercase option labels → readable labels |
+| Screenshots (signed in as DISPATCHER) | Playwright | `/console?incident=INC-0002` 1920 and 768; `/incidents/INC-0001` 1920 and 768; 4 candidates, live status "live", six UNKNOWN labels; scrollWidth == clientWidth at 768 on both screens |
+| Clean-up | DB check | App database: 12 hospitals, 8 incidents, 0 incident events, 0 verification requests; no test databases left |
+
+Not verified: map tile-failure fallback (coded, not triggered in testing).
+
+## Simulated functionality (data) — earlier steps
+
 ### Step 03 — Database, schemas, synthetic datasets
 Command: `cd backend && python -m pytest tests/unit -q` → **23 passed, 0 failed.**
 | Test file | What it checks | Result |

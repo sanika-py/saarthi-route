@@ -2,6 +2,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
+from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from core.db import db
@@ -58,11 +59,22 @@ async def get_incident(incident_id: str, member: dict = Depends(require_role(*RE
     return _out(await _get(incident_id))
 
 
+async def _next_incident_number() -> int:
+    """Monotonic counter: an incident ID is never reused, so append-only audit history never mixes incidents."""
+    last = await db.incidents.find_one(sort=[("incident_id", -1)], projection={"incident_id": 1})
+    floor = int(last["incident_id"].split("-")[1]) if last else 0
+    doc = await db.counters.find_one_and_update(
+        {"_id": "incident"}, [{"$set": {"seq": {"$add": [{"$max": [{"$ifNull": ["$seq", 0]}, floor]}, 1]}}}],
+        upsert=True, return_document=ReturnDocument.AFTER)
+    return doc["seq"]
+
+
 @router.post("/incidents", status_code=201)
 async def create_incident(body: IncidentCreate, member: dict = Depends(require_role(Role.DISPATCHER))):
     for _ in range(5):
-        last = await db.incidents.find_one(sort=[("incident_id", -1)], projection={"incident_id": 1})
-        n = int(last["incident_id"].split("-")[1]) + 1 if last else 1
+        n = await _next_incident_number()
+        if n > 9999:
+            raise api_error(409, "Incident ID space INC-0001..INC-9999 is exhausted")
         incident = Incident(incident_id=f"INC-{n:04d}", patient_ref=f"SYN-PT-{n:04d}", **body.model_dump())
         try:
             await db.incidents.insert_one(incident.to_mongo())
