@@ -1,8 +1,11 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { NAV_ITEMS, isNavActive } from "./navItems";
+import { UserButton } from "@clerk/react";
+import { navFor, isNavActive } from "./navItems";
+import { useMe } from "./auth/AuthGate";
 
 export const SideRail = () => {
   const { pathname } = useLocation();
+  const me = useMe();
   return (
     <aside
       data-testid="side-rail"
@@ -14,7 +17,7 @@ export const SideRail = () => {
       </div>
       <nav aria-label="Primary" className="flex-1 px-3">
         <ul className="flex flex-col gap-1">
-          {NAV_ITEMS.map((item) => {
+          {navFor(me?.role).map((item) => {
             const active = isNavActive(item, pathname);
             const Icon = item.icon;
             return (
@@ -38,6 +41,13 @@ export const SideRail = () => {
           })}
         </ul>
       </nav>
+      <div className="flex items-center gap-3 border-t border-sa-line px-6 py-4" data-testid="rail-user">
+        <UserButton />
+        <div className="min-w-0">
+          <p className="truncate text-sa-caption font-medium" data-testid="rail-user-email">{me?.email}</p>
+          <p className="text-sa-caption text-sa-muted-strong" data-testid="rail-user-role">{me?.role}{me?.hospital_id ? ` · ${me.hospital_id}` : ""}</p>
+        </div>
+      </div>
       <p className="px-6 pb-6 text-sa-caption text-sa-muted-strong">Synthetic data only. Decision support, not clinical judgement.</p>
     </aside>
   );

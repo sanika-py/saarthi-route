@@ -1,8 +1,12 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { Toaster } from "sonner";
+import ClerkAuthProvider from "./components/auth/ClerkAuthProvider";
+import { AuthGate } from "./components/auth/AuthGate";
 import { AppShell, BareShell } from "./components/AppShell";
-import Login from "./pages/Login";
+import Login, { Register } from "./pages/Login";
 import ScreenPending from "./pages/ScreenPending";
 import DesignGallery from "./pages/DesignGallery";
+import UsersAdmin from "./pages/UsersAdmin";
 
 const PENDING = [
   { path: "/console", id: "console", title: "Operations console", subtitle: "Incidents, candidate hospitals and the verification queue.", step: "05" },
@@ -16,22 +20,30 @@ const PENDING = [
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route element={<BareShell />}>
-          <Route path="/login" element={<Login />} />
-        </Route>
-        <Route element={<AppShell />}>
-          <Route path="/" element={<Navigate to="/console" replace />} />
-          {PENDING.map((p) => (
-            <Route key={p.id} path={p.path} element={<ScreenPending {...p} />} />
-          ))}
-          <Route path="/design" element={<DesignGallery />} />
-          <Route
-            path="*"
-            element={<ScreenPending id="not-found" title="Page not found" subtitle="This address does not match a SAARTHI screen." step="—" />}
-          />
-        </Route>
-      </Routes>
+      <ClerkAuthProvider>
+        <Toaster position="top-center" />
+        <Routes>
+          <Route element={<BareShell />}>
+            <Route path="/sign-in/*" element={<Login />} />
+            <Route path="/sign-up/*" element={<Register />} />
+          </Route>
+          <Route path="/login" element={<Navigate to="/sign-in" replace />} />
+          <Route element={<AuthGate />}>
+            <Route element={<AppShell />}>
+              <Route path="/" element={<Navigate to="/console" replace />} />
+              {PENDING.map((p) => (
+                <Route key={p.id} path={p.path} element={<ScreenPending {...p} />} />
+              ))}
+              <Route path="/admin/users" element={<UsersAdmin />} />
+              <Route path="/design" element={<DesignGallery />} />
+              <Route
+                path="*"
+                element={<ScreenPending id="not-found" title="Page not found" subtitle="This address does not match a SAARTHI screen." step="—" />}
+              />
+            </Route>
+          </Route>
+        </Routes>
+      </ClerkAuthProvider>
     </BrowserRouter>
   );
 }

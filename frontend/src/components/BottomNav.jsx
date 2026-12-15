@@ -1,7 +1,7 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { NAV_ITEMS, isNavActive } from "./navItems";
 
-const MOBILE_ITEMS = NAV_ITEMS.filter((item) => !item.devOnly);
+const MOBILE_ITEMS = NAV_ITEMS.filter((item) => !item.devOnly && !item.railOnly);
 
 export const BottomNav = () => {
   const { pathname } = useLocation();

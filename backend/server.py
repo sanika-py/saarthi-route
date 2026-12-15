@@ -8,8 +8,21 @@ from fastapi import FastAPI, APIRouter
 from starlette.middleware.cors import CORSMiddleware
 
 from core.db import client, db, ensure_indexes
+from core.errors import install_error_handlers
+from core.events import router as events_router
+from routes.auth import router as auth_router
+from routes.hospitals import router as hospitals_router
+from routes.incidents import router as incidents_router
+from routes.records import router as records_router
+from routes.ws import router as ws_router
 
-app = FastAPI(title="SAARTHI")
+try:  # launched as `backend.server` (the default)
+    from backend.clerk_auth import clerk_router
+except ModuleNotFoundError:  # launched from inside backend/ as `server`
+    from clerk_auth import clerk_router
+
+app = FastAPI(title="SAARTHI", openapi_url="/api/openapi.json", docs_url="/api/docs", redoc_url=None)
+install_error_handlers(app)
 api_router = APIRouter(prefix="/api")
 
 
@@ -31,6 +44,9 @@ async def health():
 
 
 app.include_router(api_router)
+app.include_router(clerk_router)
+for r in (auth_router, incidents_router, hospitals_router, records_router, events_router, ws_router):
+    app.include_router(r)
 
 app.add_middleware(
     CORSMiddleware,

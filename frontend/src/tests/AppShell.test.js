@@ -3,7 +3,9 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { AppShell, BareShell } from "../components/AppShell";
 import { DEMO_BANNER_TEXT } from "../components/DemoBanner";
-import { NAV_ITEMS } from "../components/navItems";
+import { NAV_ITEMS, navFor } from "../components/navItems";
+
+jest.mock("@clerk/react", () => ({ UserButton: () => null }));
 
 let container;
 let root;
@@ -54,7 +56,7 @@ test("skip link is the first focusable element", () => {
 test("every nav link is tabbable with an accessible name", () => {
   renderAt("/console");
   const links = container.querySelectorAll("nav a");
-  expect(links.length).toBe(NAV_ITEMS.length + NAV_ITEMS.filter((i) => !i.devOnly).length);
+  expect(links.length).toBe(navFor(undefined).length + NAV_ITEMS.filter((i) => !i.devOnly && !i.railOnly).length);
   links.forEach((a) => {
     expect(a.getAttribute("tabindex")).not.toBe("-1");
     const name = a.getAttribute("aria-label") || a.textContent.trim();

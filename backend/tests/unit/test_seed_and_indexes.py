@@ -13,6 +13,7 @@ from models import Acknowledgement, ProcessedEvent, now_utc
 from seed.seed import seed
 
 TEST_DB = f"{os.environ['DB_NAME']}_unit_test_seed"
+assert os.environ["DB_NAME"].endswith("_pytest")
 assert TEST_DB != os.environ["DB_NAME"] and TEST_DB.endswith("_unit_test_seed")  # never touch the app database
 
 
