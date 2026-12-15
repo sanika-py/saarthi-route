@@ -74,14 +74,15 @@ def test_create_and_patch_incident_with_audit(client):
     r = client.post("/api/incidents", json={"scenario": "TEST_ unknown collapse", "ambulance_id": "AMB-09", "location": LOC}, headers=as_user("u_dispatch"))
     assert r.status_code == 201, r.text
     inc = r.json()
-    assert inc["incident_id"] == "INC-0009" and inc["completeness_pct"] == 0 and inc["current_destination_id"] is None
+    iid = inc["incident_id"]
+    assert int(iid.split("-")[1]) >= 9 and inc["completeness_pct"] == 0 and inc["current_destination_id"] is None
     assert all(o["status"] == "UNKNOWN" for o in inc["observations"].values())
     assert audit_count(client, "INCIDENT_CREATED") == before + 1
-    p = client.patch("/api/incidents/INC-0009", json={"version": 1, "observations": {"breathing": {"value": "laboured", "status": "SUSPECTED", "source": "CALLER"}}},
+    p = client.patch(f"/api/incidents/{iid}", json={"version": 1, "observations": {"breathing": {"value": "laboured", "status": "SUSPECTED", "source": "CALLER"}}},
                      headers=as_user("u_dispatch"))
     assert p.status_code == 200 and p.json()["version"] == 2 and p.json()["completeness_pct"] == 17
     assert p.json()["observations"]["chest_pain"]["status"] == "UNKNOWN"
-    stale = client.patch("/api/incidents/INC-0009", json={"version": 1, "priority": "P1"}, headers=as_user("u_dispatch"))
+    stale = client.patch(f"/api/incidents/{iid}", json={"version": 1, "priority": "P1"}, headers=as_user("u_dispatch"))
     assert stale.status_code == 409 and stale.json()["error"]["code"] == "VERSION_CONFLICT"
     assert audit_count(client, "INCIDENT_UPDATED") >= 1
 

@@ -11,6 +11,7 @@ from core.db import client, db, ensure_indexes
 from core.errors import install_error_handlers
 from core.events import router as events_router
 from routes.auth import router as auth_router
+from routes.console import router as console_router
 from routes.hospitals import router as hospitals_router
 from routes.incidents import router as incidents_router
 from routes.records import router as records_router
@@ -45,7 +46,7 @@ async def health():
 
 app.include_router(api_router)
 app.include_router(clerk_router)
-for r in (auth_router, incidents_router, hospitals_router, records_router, events_router, ws_router):
+for r in (auth_router, incidents_router, hospitals_router, records_router, events_router, ws_router, console_router):
     app.include_router(r)
 
 app.add_middleware(

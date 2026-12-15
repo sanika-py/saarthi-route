@@ -1,7 +1,7 @@
 import { LayoutDashboard, Building2, Ambulance, ScanSearch, FlaskConical, ClipboardCheck, Palette, Users } from "lucide-react";
 
 export const NAV_ITEMS = [
-  { to: "/console", label: "Operations console", short: "Console", icon: LayoutDashboard, id: "console" },
+  { to: "/console", match: "/console", label: "Operations console", short: "Console", icon: LayoutDashboard, id: "console" },
   { to: "/hospital", label: "Hospital portal", short: "Hospital", icon: Building2, id: "hospital" },
   { to: "/ambulance/unassigned", match: "/ambulance", label: "Ambulance status", short: "Crew", icon: Ambulance, id: "ambulance" },
   { to: "/inspector/unselected", match: "/inspector", label: "Evidence inspector", short: "Evidence", icon: ScanSearch, id: "inspector" },

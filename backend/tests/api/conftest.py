@@ -41,7 +41,7 @@ def client():
             await db.client.drop_database(os.environ["DB_NAME"])
             await seed(db)
             for uid, extra in USERS.items():
-                await db.users.insert_one({"user_id": uid, "email": f"{uid}@example.com", "env": "preview", "version": 1, **extra})
+                await db.users.update_one({"user_id": uid}, {"$set": {"email": f"{uid}@example.com", "env": "preview", "version": 1, "hospital_id": None, **extra}}, upsert=True)
         c.portal.call(prep)
         yield c
         async def cleanup():

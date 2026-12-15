@@ -7,9 +7,11 @@ import Login, { Register } from "./pages/Login";
 import ScreenPending from "./pages/ScreenPending";
 import DesignGallery from "./pages/DesignGallery";
 import UsersAdmin from "./pages/UsersAdmin";
+import Console from "./pages/Console";
+import IncidentDetail from "./pages/IncidentDetail";
+import IncidentForm from "./pages/IncidentForm";
 
 const PENDING = [
-  { path: "/console", id: "console", title: "Operations console", subtitle: "Incidents, candidate hospitals and the verification queue.", step: "05" },
   { path: "/hospital", id: "hospital", title: "Hospital reception portal", subtitle: "Incoming reception requests for your hospital.", step: "06" },
   { path: "/ambulance/:id", id: "ambulance", title: "Ambulance status", subtitle: "Approved destination, route and ETA. Read-only.", step: "06" },
   { path: "/inspector/:incidentId", id: "inspector", title: "Evidence inspector", subtitle: "Why each hospital carries its evidence label.", step: "07" },
@@ -34,6 +36,9 @@ function App() {
               {PENDING.map((p) => (
                 <Route key={p.id} path={p.path} element={<ScreenPending {...p} />} />
               ))}
+              <Route path="/console" element={<Console />} />
+              <Route path="/incidents/new" element={<IncidentForm />} />
+              <Route path="/incidents/:id" element={<IncidentDetail />} />
               <Route path="/admin/users" element={<UsersAdmin />} />
               <Route path="/design" element={<DesignGallery />} />
               <Route
