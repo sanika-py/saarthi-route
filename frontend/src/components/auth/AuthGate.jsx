@@ -3,6 +3,7 @@ import { Navigate, Outlet } from "react-router-dom";
 import { Show, useClerk } from "@clerk/react";
 import { useQuery } from "@tanstack/react-query";
 import { useApi, apiErrorMessage } from "../../api/client";
+import { useDemoAuth } from "./DemoAuth";
 import { LoadingState, ErrorState, EmptyState } from "../StateViews";
 import { DemoBanner } from "../DemoBanner";
 import { PrimaryButton } from "../PrimaryButton";
@@ -48,9 +49,19 @@ const MemberGate = () => {
   );
 };
 
-export const AuthGate = () => (
-  <>
-    <Show when="signed-out"><Navigate to="/sign-in" replace /></Show>
-    <Show when="signed-in"><MemberGate /></Show>
-  </>
-);
+export const AuthGate = () => {
+  const { isDemoMode, member } = useDemoAuth();
+  if (isDemoMode && member) {
+    return (
+      <MeContext.Provider value={member}>
+        <Outlet />
+      </MeContext.Provider>
+    );
+  }
+  return (
+    <>
+      <Show when="signed-out"><Navigate to="/sign-in" replace /></Show>
+      <Show when="signed-in"><MemberGate /></Show>
+    </>
+  );
+};

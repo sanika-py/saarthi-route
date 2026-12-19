@@ -27,6 +27,7 @@ next-env.d.ts
 
 # Production builds
 /build
+build/
 dist/
 dist
 
@@ -92,6 +93,12 @@ android-sdk/
 .env
 .env.*
 *.env
+!.env.example
+!**/.env.example
+brain.md
+TASKS.md
+task.md
+*.pdf
 credentials.json
 *.key
 .credentials

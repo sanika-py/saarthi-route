@@ -10,6 +10,8 @@ import { PrimaryButton } from "../components/PrimaryButton";
 import { LoadingState, ErrorState } from "../components/StateViews";
 import { ObservationLabel, PriorityLabel } from "../components/ObservationLabel";
 import { ObservationsEditor, CapabilityPicker } from "../components/IncidentEditors";
+import { VerificationQueue } from "../components/VerificationQueue";
+import { DecisionPanel } from "../components/DecisionPanel";
 import { OBSERVATION_KEYS, capabilityLabel } from "../constants/saarthi";
 import { useLiveUpdates, LiveIndicator } from "../hooks/useLiveUpdates";
 
@@ -135,7 +137,7 @@ const Timeline = ({ incidentId }) => {
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <List id="evidence-timeline" title="Evidence timeline" rows={d.events} empty="No hospital or feed events yet."
         render={(e) => <li key={e.event_id} className="py-2 text-sa-label"><span className="font-semibold">{e.type}</span> · {e.hospital_id} · v{e.version} · {e.source} · {when(e.received_at)}</li>} />
-      <List id="verification-requests" title="Reception and verification requests" rows={d.verification_requests} empty="None sent. Rule-based selective verification arrives in Step 08."
+      <List id="verification-requests" title="Reception and verification requests" rows={d.verification_requests} empty="No requests sent yet."
         render={(r) => <li key={r.request_id} className="py-2 text-sa-label">{r.hospital_id} · {r.origin === "DISPATCHER" ? "Manual reception request" : `${r.output} (${r.rule_id})`} · {r.status} · {when(r.created_at)}</li>} />
       <List id="decision-history" title="Decision history" rows={d.decisions} empty="No destination decisions. Only an authorised human decision can set one (Step 09)."
         render={(x) => <li key={x.decision_id} className="py-2 text-sa-label">{x.from_hospital_id || "—"} → {x.to_hospital_id} · {x.authorised_by.role} · {when(x.created_at)}</li>} />
@@ -174,6 +176,8 @@ export default function IncidentDetail() {
         <Observations incident={inc} canEdit={canEdit} />
         <Requirements incident={inc} canEdit={canEdit} />
       </div>
+      <DecisionPanel incident={inc} />
+      <VerificationQueue incidentId={inc.incident_id} />
       <Timeline incidentId={inc.incident_id} />
     </section>
   );

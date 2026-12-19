@@ -1,19 +1,19 @@
 import { useCallback } from "react";
-import { useAuth } from "@clerk/react";
 import axios from "axios";
+import { useAuthBridge } from "../components/auth/DemoAuth";
 
-const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+const API = `${process.env.REACT_APP_BACKEND_URL || ""}/api`;
 
 export const apiErrorMessage = (err) => err?.response?.data?.error?.message || err?.message || "Request failed";
 
 export const useApi = () => {
-  const { getToken } = useAuth();
+  const { getHeaders } = useAuthBridge();
   return useCallback(
     async (method, path, data) => {
-      const token = await getToken();
-      const res = await axios({ method, url: `${API}${path}`, data, headers: { Authorization: `Bearer ${token}` } });
+      const headers = await getHeaders();
+      const res = await axios({ method, url: `${API}${path}`, data, headers });
       return res.data;
     },
-    [getToken],
+    [getHeaders],
   );
 };

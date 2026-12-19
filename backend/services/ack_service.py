@@ -1,8 +1,12 @@
 """Reception acknowledgements, revocations, restrictions and NO_RESPONSE.
 Records evidence only: nothing here reads or changes a destination (SI-1) and silence is never acceptance (SI-5)."""
+import asyncio
 import uuid
+from collections import defaultdict
 from contextlib import suppress
 from datetime import datetime
+
+_PAIR_LOCKS: dict[tuple[str, str], asyncio.Lock] = defaultdict(asyncio.Lock)
 
 from pymongo.errors import DuplicateKeyError
 
@@ -103,6 +107,17 @@ async def _claim(event_id, incident_id, hospital_id, actor, based_on, ref) -> in
 async def record_response(*, event_id: str, incident_id: str, hospital_id: str, response_type: str, limitations: list[str],
                           responder_ref: str, valid_minutes: int, based_on_version: int, source: str, actor: str,
                           recorded_by: str | None = None) -> dict:
+    async with _PAIR_LOCKS[(incident_id, hospital_id)]:
+        return await _record_response_locked(
+            event_id=event_id, incident_id=incident_id, hospital_id=hospital_id, response_type=response_type,
+            limitations=limitations, responder_ref=responder_ref, valid_minutes=valid_minutes,
+            based_on_version=based_on_version, source=source, actor=actor, recorded_by=recorded_by,
+        )
+
+
+async def _record_response_locked(*, event_id: str, incident_id: str, hospital_id: str, response_type: str, limitations: list[str],
+                                  responder_ref: str, valid_minutes: int, based_on_version: int, source: str, actor: str,
+                                  recorded_by: str | None = None) -> dict:
     if (dup := await replay(event_id, incident_id, hospital_id)):
         return dup
     ack_id = f"ACK-{uuid.uuid4().hex[:10]}"
@@ -136,26 +151,28 @@ async def revoke(*, ack_id: str, event_id: str, based_on_version: int, reason: s
     if ack is None or ack["hospital_id"] != member_hospital:
         raise api_error(404, "Acknowledgement not found for your hospital")
     incident_id, hospital_id = ack["incident_id"], ack["hospital_id"]
-    if (dup := await replay(event_id, incident_id, hospital_id)):
-        return dup
-    if not protocol.can_revoke(ack):
-        raise api_error(409, f"Only the current active response can be revoked (this one is {ack['status']})", "NOT_ACTIVE")
-    version = await _claim(event_id, incident_id, hospital_id, actor, based_on_version, ack_id)
-    if version < 0:
-        return await replay(event_id, incident_id, hospital_id)
-    try:
-        await db.incident_events.insert_one(_event(event_id, incident_id, hospital_id, version, "REVOKE", "PORTAL", actor, {"ack_id": ack_id, "reason": reason}))
-    except DuplicateKeyError:
-        await _reject_stale(event_id, incident_id, hospital_id, actor, based_on_version, version, claimed=True)
-    now = now_utc()
-    res = await db.acknowledgements.update_one({"ack_id": ack_id, "status": "ACTIVE"}, {"$set": protocol.revocation(version, now, reason)})
-    if not res.modified_count:
-        raise api_error(409, "This response changed while you were revoking it; reload", "NOT_ACTIVE")
-    await audit(AuditEvent(actor=actor, action="RECEPTION_REVOKED", entity=f"incidents/{incident_id}",
-                           before={"ack_id": ack_id, "status": "ACTIVE", "version": ack["version"]},
-                           after={"ack_id": ack_id, "status": "REVOKED", "revoked_at_version": version, "hospital_id": hospital_id, "reason": reason}))
-    await hub.broadcast("ack.revoked", {"incident_id": incident_id, "hospital_id": hospital_id, "version": version}, hospital_id=hospital_id)
-    return {"duplicate": False, "accepted": True, "event_id": event_id, "ack_id": ack_id, "revoked_at_version": version}
+    async with _PAIR_LOCKS[(incident_id, hospital_id)]:
+        ack = await db.acknowledgements.find_one({"ack_id": ack_id}, {"_id": 0})
+        if (dup := await replay(event_id, incident_id, hospital_id)):
+            return dup
+        if not protocol.can_revoke(ack):
+            raise api_error(409, f"Only the current active response can be revoked (this one is {ack['status']})", "NOT_ACTIVE")
+        version = await _claim(event_id, incident_id, hospital_id, actor, based_on_version, ack_id)
+        if version < 0:
+            return await replay(event_id, incident_id, hospital_id)
+        try:
+            await db.incident_events.insert_one(_event(event_id, incident_id, hospital_id, version, "REVOKE", "PORTAL", actor, {"ack_id": ack_id, "reason": reason}))
+        except DuplicateKeyError:
+            await _reject_stale(event_id, incident_id, hospital_id, actor, based_on_version, version, claimed=True)
+        now = now_utc()
+        res = await db.acknowledgements.update_one({"ack_id": ack_id, "status": "ACTIVE"}, {"$set": protocol.revocation(version, now, reason)})
+        if not res.modified_count:
+            raise api_error(409, "This response changed while you were revoking it; reload", "NOT_ACTIVE")
+        await audit(AuditEvent(actor=actor, action="RECEPTION_REVOKED", entity=f"incidents/{incident_id}",
+                               before={"ack_id": ack_id, "status": "ACTIVE", "version": ack["version"]},
+                               after={"ack_id": ack_id, "status": "REVOKED", "revoked_at_version": version, "hospital_id": hospital_id, "reason": reason}))
+        await hub.broadcast("ack.revoked", {"incident_id": incident_id, "hospital_id": hospital_id, "version": version}, hospital_id=hospital_id)
+        return {"duplicate": False, "accepted": True, "event_id": event_id, "ack_id": ack_id, "revoked_at_version": version}
 
 
 async def affected_incidents(hospital_id: str) -> list[str]:

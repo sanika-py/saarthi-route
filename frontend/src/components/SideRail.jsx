@@ -2,10 +2,13 @@ import { NavLink, useLocation } from "react-router-dom";
 import { UserButton } from "@clerk/react";
 import { navFor, isNavActive } from "./navItems";
 import { useMe } from "./auth/AuthGate";
+import { useDemoAuth } from "./auth/DemoAuth";
+import { DemoRoleSwitcher } from "./DemoRoleSwitcher";
 
 export const SideRail = () => {
   const { pathname } = useLocation();
   const me = useMe();
+  const { isDemoMode } = useDemoAuth();
   return (
     <aside
       data-testid="side-rail"
@@ -41,13 +44,17 @@ export const SideRail = () => {
           })}
         </ul>
       </nav>
-      <div className="flex items-center gap-3 border-t border-sa-line px-6 py-4" data-testid="rail-user">
-        <UserButton />
-        <div className="min-w-0">
-          <p className="truncate text-sa-caption font-medium" data-testid="rail-user-email">{me?.email}</p>
-          <p className="text-sa-caption text-sa-muted-strong" data-testid="rail-user-role">{me?.role}{me?.hospital_id ? ` · ${me.hospital_id}` : ""}</p>
+      {isDemoMode ? (
+        <DemoRoleSwitcher />
+      ) : (
+        <div className="flex items-center gap-3 border-t border-sa-line px-6 py-4" data-testid="rail-user">
+          <UserButton />
+          <div className="min-w-0">
+            <p className="truncate text-sa-caption font-medium" data-testid="rail-user-email">{me?.email}</p>
+            <p className="text-sa-caption text-sa-muted-strong" data-testid="rail-user-role">{me?.role}{me?.hospital_id ? ` · ${me.hospital_id}` : ""}</p>
+          </div>
         </div>
-      </div>
+      )}
       <p className="px-6 pb-6 text-sa-caption text-sa-muted-strong">Synthetic data only. Decision support, not clinical judgement.</p>
     </aside>
   );

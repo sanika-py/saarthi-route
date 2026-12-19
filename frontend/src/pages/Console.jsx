@@ -6,6 +6,7 @@ import { useMe } from "../components/auth/AuthGate";
 import { PageHeader } from "./ScreenPending";
 import { IncidentCard } from "../components/IncidentCard";
 import { CandidateCard } from "../components/CandidateCard";
+import { VerificationQueue } from "../components/VerificationQueue";
 import { MapView } from "../components/MapView";
 import { SectionHeader } from "../components/SectionHeader";
 import { PrimaryButton } from "../components/PrimaryButton";
@@ -46,16 +47,29 @@ const DestinationCard = ({ incident, candidates }) => {
 };
 
 const RouteCard = ({ incident, candidates }) => {
+  const api = useApi();
   const dest = candidates.find((c) => c.is_current_destination);
+  const routeQ = useQuery({
+    queryKey: ["routing", incident.incident_id],
+    queryFn: () => api("get", `/routing/${incident.incident_id}`),
+    enabled: !!incident.current_destination_id,
+    retry: false,
+  });
+  const r = routeQ.data?.route;
   return (
     <div className="rounded-sa-card bg-sa-mint p-5" data-testid="route-card">
       <p className="text-sa-label font-medium">Route and ETA</p>
-      {dest ? (
+      {r ? (
+        <>
+          <p className="mt-2 text-sa-metric font-semibold" data-testid="route-eta">{r.eta_min_low}–{r.eta_min_high} min</p>
+          <p className="mt-1 text-sa-caption font-medium" data-testid="route-source-label">{r.source_label}</p>
+        </>
+      ) : dest ? (
         <p className="mt-2 text-sa-metric font-semibold">{dest.route.eta_min_low}–{dest.route.eta_min_high} min</p>
       ) : (
         <p className="mt-2 text-sa-body">No destination yet. Candidate ETAs below are stored estimates.</p>
       )}
-      <p className="mt-2 text-sa-caption">Stored estimate: straight-line distance × 1.35 at an assumed 20 km/h. Not a road route, not live traffic.</p>
+      <p className="mt-2 text-sa-caption">Route source: stored estimate unless OSRM is enabled. Never live traffic.</p>
     </div>
   );
 };
@@ -95,10 +109,7 @@ const IncidentPanels = ({ incident }) => {
           )}
         </section>
       </Panel>
-      <section>
-        <SectionHeader title="Verification queue" />
-        <EmptyState id="verification-queue-empty" title="No verification queue yet" message="Selective verification (rules R0–R6) is built in Step 08. Departure never waits for it." />
-      </section>
+      <VerificationQueue incidentId={incident.incident_id} />
     </div>
   );
 };

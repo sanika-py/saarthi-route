@@ -1,0 +1,17 @@
+backend/.venv
+backend/__pycache__
+backend/**/__pycache__
+backend/.pytest_cache
+backend/tests
+backend/tests_live
+backend/.env
+frontend/node_modules
+frontend/build
+frontend/.env
+frontend/src/tests
+.screenshots
+.emergent
+test_reports
+tests
+memory
+plan

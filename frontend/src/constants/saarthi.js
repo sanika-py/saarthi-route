@@ -61,6 +61,15 @@ export const EVENT_TEXT = {
   REPORT: "Report received",
 };
 export const PORTAL_DISCLAIMER = "Records reception acknowledgement. Does not reserve beds, staff or equipment.";
+// Mirrors backend/uerp/params.py (synthetic demonstration assumptions, require clinical approval).
+export const ACK_DEFAULT_VALIDITY_MIN = 60;
+export const ACK_VALIDITY_CHOICES_MIN = [
+  [2, "2 min (short demo)"],
+  [15, "15 min"],
+  [30, "30 min"],
+  [60, "60 min (default)"],
+  [120, "120 min"],
+];
 export const hhmm = (t) => (t ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—");
 export const newEventId = () => (window.crypto?.randomUUID ? window.crypto.randomUUID() : `ev-${Date.now()}-${Math.random().toString(16).slice(2)}`);
 

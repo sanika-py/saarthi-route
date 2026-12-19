@@ -19,6 +19,9 @@ class Hub:
         self.connections.pop(ws, None)
 
     async def _current(self, member: dict) -> dict | None:
+        from core.demo_auth import is_demo_mode
+        if member.get("is_demo") and is_demo_mode():
+            return {"role": member["role"], "hospital_id": member.get("hospital_id")}
         # Re-read the role on every push so a demoted or moved user stops receiving events immediately.
         from core.db import db
         from core.rbac import IN_ENV, effective_role

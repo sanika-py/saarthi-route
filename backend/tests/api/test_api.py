@@ -102,9 +102,9 @@ def test_patch_cannot_set_destination(client):
     assert client.get("/api/incidents/INC-0001", headers=as_user("u_dispatch")).json()["current_destination_id"] is None
 
 
-def test_decisions_stub_501(client):
-    assert client.post("/api/decisions", headers=as_user("u_dispatch")).status_code == 501
-    assert client.post("/api/decisions", headers=as_user("u_coord1")).status_code == 403
+def test_decisions_requires_valid_body_and_authorised_role(client):
+    assert client.post("/api/decisions", json={}, headers=as_user("u_dispatch")).status_code == 422
+    assert client.post("/api/decisions", json={}, headers=as_user("u_coord1")).status_code == 403
 
 
 def test_duplicate_event_is_noop_and_stale_rejected(client):

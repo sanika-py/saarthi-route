@@ -38,6 +38,9 @@ def _clerk_identity(user_id: str) -> tuple[str | None, bool]:
 
 
 async def current_member(user: dict = Depends(require_user)) -> dict:
+    from core.demo_auth import is_demo_mode
+    if user.get("is_demo") and is_demo_mode():
+        return user
     uid = user["user_id"]
     member = await db.users.find_one({"user_id": uid}, {"_id": 0})
     if member is None or not member.get("role"):

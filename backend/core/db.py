@@ -2,6 +2,7 @@ import logging
 import os
 from pathlib import Path
 
+import certifi
 from dotenv import load_dotenv
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
 from pymongo import ASCENDING, DESCENDING, IndexModel
@@ -10,7 +11,12 @@ from models import AuditEvent
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-client = AsyncIOMotorClient(os.environ["MONGO_URL"], tz_aware=True)
+_mongo_url = os.environ["MONGO_URL"]
+_mongo_kwargs = {"tz_aware": True, "serverSelectionTimeoutMS": 10000}
+if _mongo_url.startswith("mongodb+srv://") or "tls=true" in _mongo_url.lower():
+    _mongo_kwargs["tlsCAFile"] = certifi.where()
+
+client = AsyncIOMotorClient(_mongo_url, **_mongo_kwargs)
 db = client[os.environ["DB_NAME"]]
 
 # One entry per collection: every field a route filters, sorts or dedupes on.

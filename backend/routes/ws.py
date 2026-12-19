@@ -10,6 +10,12 @@ router = APIRouter(prefix="/api")
 
 
 async def member_from_token(token: str) -> dict | None:
+    from core.demo_auth import demo_member, is_demo_mode
+    if is_demo_mode() and (not token or token.startswith("demo:")):
+        parts = token.split(":") if token else ["demo", "DISPATCHER"]
+        role = parts[1] if len(parts) > 1 else "DISPATCHER"
+        hosp = parts[2] if len(parts) > 2 else None
+        return demo_member(role, hosp)
     try:
         claims = await run_in_threadpool(clerk_auth.verify_session_token, token)
     except HTTPException:

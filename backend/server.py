@@ -14,9 +14,14 @@ from routes.acknowledgements import router as acknowledgements_router
 from routes.ambulance import router as ambulance_router
 from routes.auth import router as auth_router
 from routes.console import router as console_router
+from routes.decisions import router as decisions_router
 from routes.hospitals import router as hospitals_router
 from routes.incidents import router as incidents_router
+from routes.outcomes import router as outcomes_router
 from routes.records import router as records_router
+from routes.routing import router as routing_router
+from routes.simulation import router as simulation_router
+from routes.verification import router as verification_router
 from routes.ws import router as ws_router
 from services.ack_service import sweep_no_response
 from uerp.params import NO_RESPONSE_SWEEP_SECONDS
@@ -51,7 +56,8 @@ async def health():
 app.include_router(api_router)
 app.include_router(clerk_router)
 for r in (auth_router, incidents_router, hospitals_router, records_router, events_router, ws_router, console_router,
-          acknowledgements_router, ambulance_router):
+          acknowledgements_router, ambulance_router, verification_router, decisions_router, routing_router,
+          outcomes_router, simulation_router):
     app.include_router(r)
 
 app.add_middleware(
@@ -76,13 +82,16 @@ async def no_response_job():
 
 @app.on_event("startup")
 async def start_index_build():
-    app.state.index_task = asyncio.create_task(ensure_indexes())
-    app.state.sweep_task = asyncio.create_task(no_response_job())
+    is_vercel = bool(os.environ.get("VERCEL"))
+    app.state.index_task = None if is_vercel else asyncio.create_task(ensure_indexes())
+    app.state.sweep_task = None if is_vercel else asyncio.create_task(no_response_job())
 
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
     for task in (app.state.index_task, app.state.sweep_task):
+        if task is None:
+            continue
         task.cancel()
         with suppress(asyncio.CancelledError):
             await task

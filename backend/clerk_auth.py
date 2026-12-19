@@ -54,9 +54,11 @@ def _client_ip(request: Request) -> str:
 @clerk_router.get("/clerk/config")
 def clerk_config():
     """What the frontend or app needs to start Clerk (the publishable key is public)."""
+    from core.demo_auth import is_demo_mode
     key = _publishable_key()
     return {
         "enabled": bool(key and _secret_key()),
+        "demo_mode": is_demo_mode(),
         "publishable_key": key,
         "proxy_url": PROXY_PATH if _is_production() else "",
     }
@@ -126,11 +128,16 @@ def verify_session_token(token: str) -> dict:
 
 def require_user(request: Request) -> dict:
     """FastAPI dependency: the signed-in user from `Authorization: Bearer`
-    (frontend or app getToken()) or Clerk's `__session` cookie; user["user_id"] is stable."""
-    if not _secret_key():
-        raise HTTPException(status_code=503, detail="Clerk is not configured")
+    (frontend or app getToken()) or Clerk's `__session` cookie; user["user_id"] is stable.
+    When DEMO_MODE=true, falls back to a synthetic demo persona without requiring login."""
+    from core.demo_auth import demo_member, is_demo_mode
+
     auth = request.headers.get("authorization", "")
     token = auth[7:] if auth.lower().startswith("bearer ") else request.cookies.get("__session", "")
+    if is_demo_mode() and (not token or request.headers.get("x-demo-role")):
+        return demo_member(request.headers.get("x-demo-role"), request.headers.get("x-demo-hospital"))
+    if not _secret_key():
+        raise HTTPException(status_code=503, detail="Clerk is not configured")
     if not token:
         raise HTTPException(status_code=401, detail="Not signed in")
     claims = verify_session_token(token)
